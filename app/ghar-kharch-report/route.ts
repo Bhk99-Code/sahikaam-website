@@ -21,7 +21,7 @@ export async function GET() {
   const books = `<script>window.GHAR_BOOKS=${JSON.stringify(canAdd ? booksOffer() : null)}</script>`;
   const html = fs.readFileSync(file, "utf8").replace(/<!--sample-->[\s\S]*?<!--\/sample-->/g, "")
     .replace(/<meta name="claude:search"[^>]*>/, '<meta name="description" content="घर बनाने का मोटा खर्च मुफ़्त में देखिए। पूरी रिपोर्ट में सीमेंट, सरिया, ईंट और हर चीज़ की गिनती, रेट और रकम।">')
-    .replace(/(href|src)="((?:style|wide|full)\.css|logo\.svg|(?:words|words-full|cities|landing|full)\.js|book[1-7]\.jpg)"/g, '$1="/ghar/$2"')
-    .replace('src="house.jpg"', 'src="/home/house.jpg"').replace("</head>", () => s.slice(a, b) + books + "</head>");
+    .replace(/(href|src)="(full\.css|logo\.svg|(?:words|words-full|cities|landing|full)\.js|book[1-7]\.jpg|house\.webp)"/g, '$1="/ghar/$2"')
+    .replace("</head>", () => s.slice(a, b) + books + "</head>");
   return new NextResponse(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
 }

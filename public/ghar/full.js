@@ -13,13 +13,12 @@ const put = (key, hi, eng) => { EN[key] = eng; all(`[data-t="${key}"]`).forEach(
 const total = () => REPORT + (books ? OFFER.price : 0);
 function show(){
   const r = rs(total());
-  $('badd').hidden = $('take-b').hidden = !OFFER;
+  $('take-b').hidden = $('b-lead').hidden = $('b-faq').hidden = !OFFER;
+  put('x_buy', OFFER ? 'सिर्फ़ रिपोर्ट, या साथ में 7 किताबें' : 'अपने घर की रिपोर्ट लीजिए', OFFER ? 'Only the report, or 7 books with it' : 'Get the report for your house');
   if (OFFER) { all('[data-price=books]').forEach(e => { e.textContent = rs(OFFER.price); }); all('[data-price=both]').forEach(e => { e.textContent = rs(REPORT + OFFER.price); }); $('was').hidden = !OFFER.mrp; $('was').textContent = OFFER.mrp ? rs(OFFER.mrp) : ''; }
   $('take-2').checked = books; $('take-1').checked = !books; $('b-line').hidden = !books; $('total').textContent = r;
   $('bmf').hidden = !books; $('bdone').hidden = !books; if (!books) { $('err4').hidden = true; }
-  $('badd').setAttribute('aria-pressed', books);
-  put('x_badd', books ? 'किताबें जुड़ गईं। हटाइए' : `रिपोर्ट के साथ ${rs(OFFER?.price ?? 0)} में जोड़िए`, books ? 'Books added. Remove' : `Add to the report, ${rs(OFFER?.price ?? 0)}`);
-  put('p_btn', books ? `${r} दीजिए, रिपोर्ट और किताबें लीजिए` : `${r} दीजिए और रिपोर्ट लीजिए`, books ? `Pay ${r} for the report and books` : `Pay ${r} and get the report`);
+  put('p_btn', books ? `${r} देकर दोनों लीजिए` : `${r} दीजिए और रिपोर्ट लीजिए`, books ? `Pay ${r} for both` : `Pay ${r} and get the report`);
   put('p_fine', books ? 'UPI, कार्ड और नेट बैंकिंग। पैसा दो बार कटे, या रिपोर्ट या किताबें न खुलें और हम ठीक न कर पाएँ, तो पैसा वापस होता है।' : FINE[0], books ? 'UPI, cards and net banking. You get your money back if you are charged twice, or if the report or the books do not open and we cannot fix it.' : FINE[1]);
   put('m_t', `असली साइट पर यहाँ Razorpay की ${r} वाली खिड़की खुलेगी।`, `On the real site, the ${r} Razorpay window opens here.`);
   put('d_ok', `${r} मिल गए`, `${r} received`);
@@ -33,7 +32,6 @@ function choose(v){
 }
 const locked = () => !$('done').hidden;               // already paid: the choice is over
 all('[name=take]').forEach(e => e.addEventListener('change', () => locked() ? show() : choose($('take-2').checked)));
-$('badd').onclick = () => locked() || choose(!books);
 /* the email is asked only with the books, before landing.js looks at the form */
 const mail = () => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test($('bm').value.trim());
 document.addEventListener('submit', e => {
@@ -56,10 +54,7 @@ window.GHAR_EXT = {total, async order(b){
 }};
 
 /* sample pages: one picture per language */
-function pics(){ const l = en() ? 'en' : 'hi'; all('[data-page]').forEach(i => { i.src = `${LIVE ? '/api/ghar/page/' : ''}${l}-${i.dataset.page}.jpg`; const s = i.closest('li')?.querySelector('span'); i.alt = s ? s.textContent : ''; }); $('gp').ariaLabel = en() ? 'Previous page' : 'पिछला पन्ना'; $('gn').ariaLabel = en() ? 'Next page' : 'अगला पन्ना'; }
-const move = d => $('gal').scrollBy({left: d * $('gal').firstElementChild.offsetWidth * 1.05, behavior: 'smooth'});
-$('gp').onclick = () => move(-1); $('gn').onclick = () => move(1);
-$('gal').onkeydown = e => { const d = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (d) { e.preventDefault(); move(d); } };
+function pics(){ const l = en() ? 'en' : 'hi'; all('[data-page]').forEach(i => { i.src = `${LIVE ? '/api/ghar/page/' : ''}${l}-${i.dataset.page}.jpg`; const s = i.closest('li')?.querySelector('h3'); i.alt = s ? s.textContent : ''; }); }
 all('#gal button').forEach(b => b.onclick = () => { const i = b.firstElementChild; $('zi').src = i.src; $('zi').alt = i.alt; $('zoom').showModal(); $('zi').parentElement.scrollTo(0, 0); });
 $('zx').onclick = () => $('zoom').close();
 $('zoom').onclick = e => { if (e.target === $('zoom')) $('zoom').close(); };
