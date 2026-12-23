@@ -4,7 +4,7 @@ const nf = n => Math.round(n).toLocaleString('en-IN'), esc = s => String(s).repl
 /* window.GHAR = {key} on the real site: answers go to the server. Without it this is the sample, worked out in the browser. */
 const LIVE = window.GHAR;
 let L = 'hi', B, SAVE, book, REN, RCSS, Q = null, full = null, order = null, view = 'form', step = 1;
-let A = {city: '', w: 0, l: 0, floors: 2, beds: 3, cars: 1, balconies: 1, extra: 1, size: 1, wall: 1};
+let A = {city: '', w: 0, l: 0, floors: 2, beds: 3, cars: 1, balconies: 1, extra: 1, size: 1, wall: 1, extras: []};
 const t = w => w[L === 'hi' ? 0 : 1], lakhWord = () => L === 'hi' ? 'लाख' : 'lakh', crWord = () => L === 'hi' ? 'करोड़' : 'crore';
 /* money as people say it: half lakhs, or crore with two places */
 const half = v => String(Math.round(v / 5e4) / 2), cr = v => String(+(v / 1e7).toFixed(2));
@@ -14,21 +14,62 @@ const to = () => L === 'hi' ? 'से' : 'to';
 function seg(k, list){
   $('g-' + k).innerHTML = list.map(([v, a, b]) => `<label><input type="radio" name="${k}" id="${k}-${v}" value="${v}"${A[k] === v ? ' checked' : ''}><span>${a}${b ? `<em>${b}</em>` : ''}</span></label>`).join('');
 }
-function cities(){
-  const hi = L === 'hi', opt = (v, n) => `<option value="${esc(v)}"${v === A.city ? ' selected' : ''}>${esc(n)}</option>`, top = POPULAR.map(p => p[0]);
-  $('city').innerHTML = `<option value=""${A.city ? '' : ' selected'} disabled>${t(T.pick)}</option><optgroup label="${t(T.popular)}">${POPULAR.map(p => opt(p[0], hi ? p[1] : p[0])).join('')}</optgroup>` +
-    Object.entries(B.cities.states).map(([s, l]) => { const r = l.filter(c => !top.includes(c[0])); return r.length ? `<optgroup label="${hi ? s : STATES[s] || s}">${r.map(c => opt(c[0], c[0])).join('')}</optgroup>` : ''; }).join('');
+/* City: type to search (Hindi or English), or the nearest listed city by location. A.city only ever holds a listed name. */
+const cityName = () => cityLabel(A.city, L);
+let note = null, hits = [], at = -1;   // note = [text, ...its words]; a city in it is kept by name so it follows the language
+const say = (...n) => { note = n[0] ? n : null; const [w, ...c] = note || [T.c_priv]; $('citynote').textContent = t(typeof w === 'function' ? w(...c.map(x => cityLabel(x, L, 1))) : w); };
+const stateName = s => L === 'hi' ? s : STATES[s] || s, full1 = c => { const n = cityLabel(c.name, L, 1), s = stateName(c.state); return n === s ? n : `${n}, ${s}`; };
+function cityBox(){ const c = CITY.find(c => c.name === A.city); $('city').value = c ? full1(c) : ''; $('city').placeholder = t(T.typecity); say(...(note || [])); shut(); }
+const shut = () => { $('citylist').hidden = true; $('citylist').innerHTML = ''; at = -1; $('city').setAttribute('aria-expanded', 'false'); $('city').removeAttribute('aria-activedescendant'); };
+function suggest(){
+  const v = A.city ? '' : $('city').value.trim(), top = POPULAR.map(p => p[0]);
+  hits = v ? findCity(v, STATES, top) : top.map(n => ({city: CITY.find(c => c.name === n)})); at = -1;
+  $('citylist').innerHTML = (v ? '' : `<li class="h" role="presentation">${t(T.popular)}</li>`) + (hits.map((h, i) => { const c = h.city, n = cityLabel(c.name, L, 1), s = stateName(c.state);
+    return `<li role="option" id="c-${i}" data-i="${i}" aria-selected="false"><b>${esc(h.town || n)}</b><span>${esc(h.town ? t(T.c_by(n)) : n === s ? '' : s)}</span></li>`; }).join('') || `<li class="h" role="presentation">${t(T.c_none)}</li>`);
+  $('citylist').hidden = false; $('citylist').scrollTop = 0; $('city').setAttribute('aria-expanded', 'true');
 }
-const cityName = () => { const p = POPULAR.find(p => p[0] === A.city); return L === 'hi' && p ? p[1] : A.city; };
+function choose(h){ A.city = h.city.name; if (h.town) say(T.c_near, h.town, A.city); else say(); cityBox(); fail('err'); keep(); }
+/* a full name typed without tapping the list counts, if only one listed city has it */
+function settle(){ if (A.city || !$('city').value.trim()) return; const v = $('city').value.trim(), m = findCity(v, STATES, []).filter(h => h.r === 0), own = m.filter(h => !h.town), one = own.length ? own : m; if (one.length === 1) choose(one[0]); }
+let towns = 0;
+$('city').addEventListener('focus', () => {
+  $('city').select(); suggest(); if (innerWidth < 760) $('cityf').scrollIntoView({block: 'start', behavior: 'smooth'});
+  if (!towns) towns = fetch((LIVE ? '/ghar/' : '') + 'towns.json').then(r => r.json()).then(l => { loadTowns(l); if (!$('citylist').hidden && !A.city && $('city').value) suggest(); }).catch(() => { towns = 0; });
+});
+$('city').addEventListener('input', () => { A.city = ''; say(); suggest(); });
+$('city').addEventListener('blur', () => { shut(); settle(); });
+$('city').addEventListener('keydown', e => {
+  const open = !$('citylist').hidden;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!open) return suggest(); if (!hits.length) return; at = (at + (e.key === 'ArrowDown' ? 1 : at < 0 ? 0 : -1) + hits.length) % hits.length;
+    each('#citylist [data-i]', l => { const on = +l.dataset.i === at; l.setAttribute('aria-selected', on); if (on) l.scrollIntoView({block: 'nearest'}); }); $('city').setAttribute('aria-activedescendant', 'c-' + at); }
+  else if (e.key === 'Enter' && open && (at >= 0 || (!A.city && $('city').value.trim()))) { e.preventDefault(); const h = hits[Math.max(at, 0)]; if (h) choose(h); }
+  else if (e.key === 'Escape') shut();
+});
+$('citylist').addEventListener('mousedown', e => e.preventDefault());   // keeps the box in focus, so the list is still there for the tap
+$('citylist').addEventListener('click', e => { const l = e.target.closest('[data-i]'); if (l) { choose(hits[+l.dataset.i]); $('city').blur(); } });
+/* asked only on a tap; the nearest city is worked out on this phone */
+$('loc').onclick = () => {
+  const done = (n, ...c) => { $('loc').disabled = false; say(n, ...c); }, found = (la, lo, w) => { const h = nearestCity(la, lo); if (h.km > 200) return done(T.c_no); A.city = h.city.name; done(w, A.city); cityBox(); fail('err'); keep(); };
+  const no = () => LIVE ? done(T.c_no) : found(22.19, 78.76, T.c_try);
+  $('loc').disabled = true; say(T.c_wait);
+  if (!navigator.geolocation) return no();
+  navigator.geolocation.getCurrentPosition(p => found(p.coords.latitude, p.coords.longitude, T.c_loc), no, {timeout: 12000, maximumAge: 6e5});
+};
+
+/* picked extras: A.extras holds the calculator's own keys; the modular kitchen tile stands for its two */
+const picked = k => A.extras.includes(k === 'mod' ? 'modLow' : k);
+function pickExtras(){ const on = k => $('x-' + k).checked; A.extras = T.ex.flatMap(([k]) => !on(k) ? [] : k === 'mod' ? ($('mod-1').checked ? ['modLow', 'modUp'] : ['modLow']) : [k]); }
 
 function draw(){
   each('[data-t]', e => { e._hi ??= e.textContent; e.textContent = L === 'hi' ? e._hi : EN[e.dataset.t]; });
   document.documentElement.lang = L; $('lang').textContent = L === 'hi' ? 'English' : 'हिंदी'; $('lang').lang = L === 'hi' ? 'en' : 'hi';
-  cities(); $('pw').value = A.w || ''; $('pl').value = A.l || '';
+  cityBox(); $('pw').value = A.w || ''; $('pl').value = A.l || '';
   const n = (a, b, zero) => Array.from({length: b - a + 1}, (_, i) => [a + i, a + i || zero ? (a + i ? a + i : t(T.none)) : a + i]);
   seg('floors', [1, 2, 3, 4, 0].map((v, i) => [v, t(T.floors[i])])); seg('beds', n(1, 5)); seg('cars', n(0, 3, 1)); seg('balconies', n(0, 3, 1)); seg('extra', n(0, 3, 1));
   seg('size', T.sizes.map((s, i) => [i, t(s), `${B.rooms.bed.options[i].join('×')} ${L === 'hi' ? 'और' : 'and'} ${B.rooms.master.options[i].join('×')} ${L === 'hi' ? 'फुट' : 'ft'}`]));
   seg('wall', T.walls.map((s, i) => [i, t(s)]));
+  $('g-extras').innerHTML = T.ex.map(([k, w]) => `<label><input type="checkbox" name="x" id="x-${k}" value="${k}"${picked(k) ? ' checked' : ''}><span>${t(w)}</span></label>`).join('');
+  $('g-mod').innerHTML = T.mods.map((w, i) => `<label><input type="radio" name="mod" id="mod-${i}" value="${i}"${A.extras.includes('modUp') === !!i ? ' checked' : ''}><span>${t(w)}</span></label>`).join('');
   $('docs').innerHTML = T.docs.map(d => `<button type="button" class="btn" disabled><span>${t(d)}</span><span>PDF</span></button>`).join('');
   $('f1t').textContent = t(T.f1t); $('f2t').textContent = t(T.f2t);
   sheet(); slabs(); steps(); answer(); live();
@@ -42,6 +83,7 @@ function steps(){
 function live(){
   const plot = A.w * A.l; $('plotnote').textContent = plot ? t(T.plot(nf(plot))) : '';
   const one = A.floors === 1; $('g-balconies').hidden = one; $('balnote').hidden = !one;
+  $('g-mod').hidden = !picked('mod');
   house(Q && view !== 'form' ? Q.floors : A.floors || 2);
 }
 function show(v, focus = true){
@@ -60,6 +102,8 @@ function answer(){
   $('where').textContent = t(T.where(cityName()));
   const F = T.fact;
   $('facts').innerHTML = [[nf(Q.area) + ' sqft', F[0]], [`${Q.beds}BHK, ${t(T.fl(Q.floors))}`, F[1]], ['₹' + nf(Math.round(Q.psf / 10) * 10), F[2]]].map(([v, k]) => `<div><span>${t(k)}</span><b>${v}</b></div>`).join('');
+  const names = Q.picked.filter(k => k !== 'tower' && k !== 'modUp').map(k => k === 'wall' ? T.wall1 : T.ex.find(e => e[0] === (k === 'modLow' ? 'mod' : k))[1]).map(t).join(', '), [ha, hb, hu] = span(...Q.house, Q.crore);
+  $('plus').hidden = !Q.picked.length; $('plus').textContent = [Q.extra ? t(T.plus(`${ha} ${to()} ${hb} ${hu}`, nf(Math.round(Q.extra / 5e3) * 5e3), names)) : '', Q.picked.includes('tower') ? t(T.plusT) : ''].filter(Boolean).join(' ');
   const c = Q.changed; $('fit').hidden = !c && !Q.noWall;
   if (!c) $('fit').textContent = Q.noWall ? t(T.nowall) : '';
   if (c) $('fit').textContent = t(T.chg([c.floors != null && t(T.c_floors(c.floors)), c.beds != null && t(T.c_beds(c.beds)), c.cars != null && t(T.c_cars(c.cars)), c.master && t(T.c_rooms), c.tight && t(T.c_tight), c.open != null && t(T.c_open(Math.round(c.open * 100)))].filter(Boolean).join(', ')));
@@ -91,6 +135,7 @@ function house(f){
     else o += win(x + 60, 32);
   }
   o += r(x - 7, top - 5, w + 14, 7, '#c94a18') + r(x + 12, top - 28, 28, 20, '#3f342d', 'rx="4"') + `<path d="M${x + 16} ${top - 5}v-4m20 4v-4" stroke="#3f342d" stroke-width="3"/>`;
+  if (A.extras.includes('tower')) o += r(x + w - 62, top - 39, 50, 34, '#fff6ee') + r(x + w - 67, top - 43, 60, 5, '#c94a18') + r(x + w - 45, top - 30, 16, 25, '#8a4a26');
   if (A.cars) { const X = 312, y = G - 25;
     o += `<path d="M${X} ${y + 18}v-10q1-5 9-6l9-9q3-3 8-3h15q5 0 8 4l7 8q12 1 13 7v9z" fill="#d63c06"/><path d="M${X + 21} ${y + 2}l6-6h8v6zm18 0v-6h5q3 0 5 3l3 3z" fill="#d9ecf0"/><circle cx="${X + 16}" cy="${y + 19}" r="6.5" fill="#2b221c"/><circle cx="${X + 53}" cy="${y + 19}" r="6.5" fill="#2b221c"/>`; }
   if (A.cars > 1) o += `<g><rect x="328" y="${G - 62}" width="34" height="24" rx="12" fill="#fff"/><text x="345" y="${G - 44}" text-anchor="middle" font-family="Mukta,sans-serif" font-size="16" font-weight="700" fill="#b83a0a">×${A.cars}</text></g>`;
@@ -98,7 +143,7 @@ function house(f){
   if (A.wall) { const b = 25, y = G + 24 - b - 1; const seg = (a, c) => r(a, y, c, b, '#f8d9c6') + r(a, y - 4, c, 5, '#c94a18');
     o += seg(A.wall > 1 ? 14 : 40, A.wall > 1 ? 144 : 118) + seg(236, A.wall > 2 ? 150 : 124) + `<path d="M160 ${y + b}v${-b - 3}h74v${b + 3}M172 ${y + b}v-28m12 0v28m13-28v28m13-28v28m12 0v-28" stroke="#3f342d" stroke-width="2.4" fill="none"/>`;
     if (A.wall > 1) o += `<path d="M14 ${y}l24-26v26z" fill="#eec3aa"/>`; if (A.wall > 2) o += `<path d="M386 ${y}l-14-26v26z" fill="#eec3aa"/>`; }
-  const cut = Math.max(0, top - 40); $('house').setAttribute('viewBox', `0 ${cut} 400 ${251 - cut}`); $('house').innerHTML = o;
+  const cut = Math.max(0, top - 50); $('house').setAttribute('viewBox', `0 ${cut} 400 ${251 - cut}`); $('house').innerHTML = o;
 }
 
 const fail = (id, w) => { $(id).textContent = w ? t(w) : ''; $(id).hidden = !w; return !w; };
@@ -107,7 +152,7 @@ const track = (n, p) => { if (window.fbq) window.fbq('track', n, p); };   // sam
 
 $('form').addEventListener('input', e => {
   const {id, name, value} = e.target;
-  if (id === 'city') A.city = value; else if (id === 'pw') A.w = +value; else if (id === 'pl') A.l = +value; else if (name in A) A[name] = +value;
+  if (id === 'city') return; if (id === 'pw') A.w = +value; else if (id === 'pl') A.l = +value; else if (name === 'x' || name === 'mod') pickExtras(); else if (name in A) A[name] = +value;
   fail('err'); live(); keep();
 });
 /* one question to whoever does the sums: without a number only the lower end comes back */
@@ -119,7 +164,7 @@ async function ask(mobile){
 const busy = async (b, f, err) => { b.disabled = true; try { await f(); } catch (e) { console.error(e); fail(err, T.e_net); } b.disabled = false; };
 $('form').addEventListener('submit', async e => {
   e.preventDefault();
-  if (step === 1) { if (!A.city) { $('city').focus(); return fail('err', T.e_city); } const ok = v => v >= 10 && v <= 200; if (!ok(A.w) || !ok(A.l)) return fail('err', T.e_plot); if (A.w * A.l < 200) return fail('err', T.e_small); }
+  if (step === 1) { settle(); if (!A.city) { $('city').focus(); return fail('err', T.e_city); } const ok = v => v >= 10 && v <= 200; if (!ok(A.w) || !ok(A.l)) return fail('err', T.e_plot); if (A.w * A.l < 200) return fail('err', T.e_small); }
   fail('err');
   if (step < 3) { step++; steps(); live(); $('ask').scrollIntoView({block: 'start'}); $('stepno').scrollIntoView({block: 'nearest'}); keep(); return; }
   await busy($('next'), async () => {
@@ -136,41 +181,52 @@ $('gate').addEventListener('submit', async e => {
 $('pay').addEventListener('submit', e => {
   e.preventDefault();
   if (!$('nm').value.trim()) { $('nm').focus(); return fail('err3', T.e_name); }
-  if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test($('em').value.trim())) { $('em').focus(); return fail('err3', T.e_mail); }
   fail('err3'); track('InitiateCheckout', {content_name: 'ghar-kharch-report', value: 499, currency: 'INR'});
   if (LIVE) busy($('paybtn'), pay, 'err3'); else { $('pay').hidden = true; $('mock').hidden = false; }
 });
 const post = async (u, b) => { const r = await fetch(u, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); if (!r.ok) throw Error(u + ' ' + r.status); return r.json(); };
 /* real payment: server makes the order, Razorpay takes the money, server checks its signature before the report opens */
 async function pay(){
-  const email = $('em').value.trim(), o = await post('/api/ghar/order', {lead: Q.lead, name: $('nm').value.trim(), email, lang: L});
+  const name = $('nm').value.trim(), o = await post('/api/ghar/order', {lead: Q.lead, name, lang: L});
+  /* kept before the payment window opens: a UPI app can reload this page, and then the report is still found */
+  remember({id: o.id, t: o.token, name}); const mine = {orderId: o.id, token: o.token}, ok = r => { order = r; track('Purchase', {content_name: 'ghar-kharch-report', value: o.amount, currency: 'INR'}); finish(); };
   await new Promise((done, stop) => {
-    const z = new Razorpay({key: LIVE.key, order_id: o.orderId, amount: o.amount * 100, currency: 'INR', name: 'SahiKaam', description: 'Ghar kharch report', prefill: {email, contact: '+91' + phone($('mob').value)}, theme: {color: '#d63c06'},
-      handler: async r => { try { order = await post('/api/checkout/verify-guest', r); track('Purchase', {content_name: 'ghar-kharch-report', value: o.amount, currency: 'INR'}); finish(); done(); } catch (e) { fail('err3', T.e_paid); done(); } }, modal: {ondismiss: done}});
+    const z = new Razorpay({key: LIVE.key, order_id: o.orderId, amount: o.amount * 100, currency: 'INR', name: 'SahiKaam', description: 'Ghar kharch report', prefill: {contact: '+91' + phone($('mob').value)}, theme: {color: '#d63c06'},
+      handler: async r => { try { await post('/api/checkout/verify-guest', r); ok(mine); } catch (e) { if (await isPaid(o.id, o.token)) ok(mine); else fail('err3', T.e_paid); } done(); }, modal: {ondismiss: async () => { if (await isPaid(o.id, o.token)) ok(mine); done(); }}});
     z.on('payment.failed', () => fail('err3', T.e_pay)); z.open();
   });
 }
 $('nopay').onclick = () => { $('mock').hidden = true; $('pay').hidden = false; };
+const link = o => `/api/ghar/report/${o.orderId}?t=${o.token}`;
 const finish = () => {
-  if (LIVE) each('#docs button', (b, i) => { b.hidden = !B.docs[i]; b.disabled = false; b.onclick = () => { location.href = `/api/ghar/report/${order.orderId}?t=${order.token}&f=${i + 1}`; }; });
+  if (LIVE) { $('wa').disabled = false; $('wa').onclick = () => { location.href = 'https://wa.me/?text=' + encodeURIComponent(t(T.wat(location.origin + link(order)))); }; } else remember({A: {...A}, name: $('nm').value.trim()});
+  if (LIVE) each('#docs button', (b, i) => { b.hidden = !B.docs[i]; b.disabled = false; b.onclick = () => { location.href = `${link(order)}&f=${i + 1}`; }; });
   $('pay').hidden = $('mock').hidden = true; $('done').hidden = false; $('stick').hidden = true; paid(); $('done').focus(); };
 $('paid').onclick = finish;
-const paid = () => { $('d_h').textContent = t(T.dh($('nm').value.trim())); $('d_mail').textContent = t((LIVE ? T.dmlive : T.dm)($('em').value.trim())); };
+const paid = () => { $('d_h').textContent = t(T.dh($('nm').value.trim())); };
 /* the bought report, drawn in its own style box so it cannot disturb the page */
 let from = 0;
-$('open').onclick = () => {
-  if (LIVE) { location.href = `/api/ghar/report/${order.orderId}?t=${order.token}`; return; }
+$('open').onclick = () => { if (LIVE) location.href = link(order); else openSample(full, $('nm').value.trim(), cityName()); };
+function openSample(q, name, city){
   const box = $('repbody'), root = box.shadowRoot || box.attachShadow({mode: 'open'});
-  root.innerHTML = `<style>${RCSS.replace(/:root/g, ':host').replace(/(^|\n)html\{[^}]*\}/g, '').replace(/(^|\n)body\{/g, '\n:host{display:block;')}</style>${reportBody(full, $('nm').value.trim(), cityName(), SAVE, REN, L)}`;
+  root.innerHTML = `<style>${RCSS.replace(/:root/g, ':host').replace(/(^|\n)html\{[^}]*\}/g, '').replace(/(^|\n)body\{/g, '\n:host{display:block;')}</style>${reportBody(q, name, city, SAVE, REN, L)}`;
   from = scrollY; $('land').hidden = true; $('rep').hidden = false; scrollTo(0, 0); box.focus({preventScroll: true});
-};
+}
+/* reports bought on this phone, newest first: found again after a reload. Kept only on the phone. */
+const kept = () => { try { return JSON.parse(localStorage.getItem('ghar') || '[]'); } catch (e) { return []; } };
+const remember = r => { try { localStorage.setItem('ghar', JSON.stringify([r, ...kept().filter(k => !r.id || k.id !== r.id)].slice(0, 5))); } catch (e) { /* storage is off: the link on WhatsApp still works */ } };
+const isPaid = async (id, t) => { try { return (await (await fetch(`/api/ghar/order?id=${id}&t=${t}`)).json()).paid === true; } catch (e) { return false; } };
+let bought = [];
+const mineBox = () => { $('mine').hidden = !bought.length; $('mine').innerHTML = `<b>${t(T.mine)}</b>` + bought.map((r, i) => `<button type="button" class="link" data-m="${i}">${esc(t(T.mineb(r.name)))}</button>`).join(''); };
+$('mine').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; const r = bought[b.dataset.m]; if (LIVE) location.href = link({orderId: r.id, token: r.t}); else openSample(quoteFor(book, r.A), r.name, cityLabel(r.A.city, L)); };
+const findBought = async () => { const l = kept(), on = LIVE ? await Promise.all(l.map(r => isPaid(r.id, r.t))) : l.map(r => !!r.A); bought = l.filter((r, i) => on[i]); mineBox(); };
 $('close').onclick = () => { $('rep').hidden = true; $('land').hidden = false; scrollTo(0, from); };
-$('lang').onclick = () => { L = L === 'hi' ? 'en' : 'hi'; draw(); if (!$('done').hidden) paid(); keep(); };
+$('lang').onclick = () => { L = L === 'hi' ? 'en' : 'hi'; draw(); mineBox(); if (!$('done').hidden) paid(); keep(); };
 
 /* a paper that is not on the server yet is neither promised nor offered */
 const papers = has => { document.querySelector('[data-t="g4"]').hidden = !(has[0] && has[1]); document.querySelector('[data-t="g5"]').hidden = !(has[2] && has[3]); };
 
-/* answers survive a reload of the sample; number, name and email are not kept */
+/* answers survive a reload of the sample; the number is not kept */
 const keep = () => window.claude?.hot?.snapshot(() => ({A, L, step}));
 const boot = async d => {
   const get = async f => (await fetch(f)).json(); if (LIVE) { B = SAVE = await get('/api/ghar/estimate'); papers(B.docs); }
@@ -179,7 +235,7 @@ const boot = async d => {
   const from = new URLSearchParams(location.search), side = k => { const v = Math.round(+from.get(k) * 10) / 10; return v >= 10 && v <= 200 ? v : 0; };
   if (side('w') && side('l')) A = {...A, w: side('w'), l: side('l')};
   if (d?.A) { A = {...A, ...d.A}; L = d.L; step = d.step; }
-  draw(); show('form', false);
+  draw(); show('form', false); findBought();
 };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data);
 }

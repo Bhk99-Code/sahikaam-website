@@ -71,6 +71,7 @@ td:last-child{font-weight:600;white-space:nowrap}
 .bar i{display:block;height:.5rem;border-radius:.25rem;background:linear-gradient(90deg,#ff9a6b,#ffc79f)}
 .sum em{font-style:normal;text-align:right}
 .tot{display:flex;justify-content:space-between;gap:1rem;font-size:1.25rem;line-height:1.75rem;font-weight:700;background:linear-gradient(90deg,#ffcdb1,#ffe6c4);padding:.75rem var(--pad)}
+.tot.sub{background:none;font-size:1rem;line-height:1.5rem;border-top:1px solid #f2d9c9}
 .alone{border-radius:1rem;margin-top:1rem}
 .stack{display:flex;height:1.5rem;border-radius:.5rem;overflow:hidden;margin:.25rem 0 .5rem}
 .stack i{display:block;height:1.5rem}

@@ -36,6 +36,30 @@ a{color:var(--deep)}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 input,select{width:100%;min-height:52px;border:1.5px solid #dcc6b7;border-radius:12px;background:#fff;color:var(--ink);font:600 18px Mukta,"Noto Sans Devanagari",sans-serif;padding:8px 14px}
 input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #ff9a6b;outline-offset:2px}
+.combo{position:relative}
+#city{padding-right:40px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236d6057' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5L21 21'/%3E%3C/svg%3E") no-repeat right 12px center/20px}
+#city::placeholder{color:var(--soft);font-weight:400;opacity:1}
+#citylist{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 4px);max-height:300px;overflow-y:auto;background:#fff;border:1.5px solid var(--rule);border-radius:12px;box-shadow:0 14px 30px -12px #8a3a1480}
+#citylist li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 12px;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+#citylist li:last-child{border:0}
+#citylist li:hover,#citylist [aria-selected=true]{background:#fff0e7}
+#citylist span,#citylist .h{font-size:15px;color:var(--soft)}
+#citylist .h{cursor:default;background:#fff8f2}
+.loc{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 2px;margin-top:4px;font-size:17px;text-decoration:underline;text-underline-offset:3px}
+.loc svg{flex:none}.loc:disabled{opacity:.6}
+.f #citynote{margin-top:0}
+.ticks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ticks label{position:relative}
+.ticks input{position:absolute;inset:0;opacity:0;width:100%;height:100%;min-height:0;margin:0;cursor:pointer}
+.ticks span{display:flex;align-items:center;gap:9px;min-height:52px;border:1.5px solid #dcc6b7;border-radius:12px;font-weight:600;font-size:16.5px;line-height:1.25;padding:6px 10px;background:#fff}
+.ticks span:before{content:"";flex:none;width:20px;height:20px;border:2px solid #b99f8f;border-radius:6px;background:#fff}
+.ticks input:checked+span{background:#fff0e7;border-color:var(--or);box-shadow:inset 0 0 0 1px var(--or);color:var(--deep)}
+.ticks input:checked+span:before{border-color:var(--or);background:var(--or) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E") center/100%}
+.ticks input:focus-visible+span{outline:3px solid #ff9a6b;outline-offset:2px}
+#g-mod{margin-top:8px}
+.mine{background:var(--g1);border-radius:14px;padding:12px 16px;margin-bottom:16px}
+.mine b,.mine button{display:block}
+.keepit{width:100%;margin-top:10px;border:1.5px solid var(--rule)}.keepit:disabled{opacity:.6}
 .unit{position:relative}.unit input{padding-right:52px}.unit span{position:absolute;right:14px;top:14px;color:var(--soft)}
 .seg{display:flex;gap:8px;flex-wrap:wrap}
 .seg label{flex:1 1 0;position:relative}

@@ -2,12 +2,10 @@ import "server-only";
 import fs from "fs";
 import path from "path";
 import { one, run } from "@/lib/db";
-import { sendMail } from "@/lib/mail";
-import { isEmailConfigured, SITE_URL } from "@/lib/env";
-import { downloadToken } from "@/lib/downloadToken";
 import { bonusDir, gharDir } from "@/lib/storage";
 import { quoteFor } from "./quote.js";
 import { reportBody } from "./report.js";
+import { cityLabel } from "../../public/ghar/cities.js";
 
 /**
  * House-cost report sold from the ad page /ghar-kharch.
@@ -29,14 +27,18 @@ export const rules = () => secret("rulebook.json");
 export const savings = () => secret("savings.json");
 export const gharReady = () => ["rulebook.json", "savings.json"].every((f) => fs.existsSync(path.join(gharDir(), f)));
 
-export type Answers = { city: string; w: number; l: number; floors: number; beds: number; cars: number; balconies: number; extra: number; size: number; wall: number };
+export type Answers = { city: string; w: number; l: number; floors: number; beds: number; cars: number; balconies: number; extra: number; size: number; wall: number; extras: string[] };
 
 /** Only whole, in-range answers and a city from the list get through; anything else is null. */
 export function cleanAnswers(raw: any): Answers | null {
   const n = (k: string, a: number, b: number) => { const v = Number(raw?.[k]); return Number.isInteger(v) && v >= a && v <= b ? v : NaN; };
   const m = (k: string) => { const v = Math.round(Number(raw?.[k]) * 10) / 10; return v >= 10 && v <= 200 ? v : NaN; };
-  const a = { city: String(raw?.city ?? ""), w: m("w"), l: m("l"), floors: n("floors", 0, 4), beds: n("beds", 1, 5), cars: n("cars", 0, 3), balconies: n("balconies", 0, 3), extra: n("extra", 0, 3), size: n("size", 0, 3), wall: n("wall", 0, 4) };
+  const a = { city: String(raw?.city ?? ""), w: m("w"), l: m("l"), floors: n("floors", 0, 4), beds: n("beds", 1, 5), cars: n("cars", 0, 3), balconies: n("balconies", 0, 3), extra: n("extra", 0, 3), size: n("size", 0, 3), wall: n("wall", 0, 4), extras: [] as string[] };
   const known = Object.values(rules().cities.states as Record<string, [string][]>).some((l) => l.some((c) => c[0] === a.city));
+  // extra work the customer ticked: the calculator's own keys, plus the stair tower; upper kitchen cabinets only with the lower ones
+  const keys = [...(rules().extras as { key: string }[]).map((e) => e.key), "tower"], pick = raw?.extras ?? [];
+  if (!Array.isArray(pick) || pick.some((k) => !keys.includes(k)) || (pick.includes("modUp") && !pick.includes("modLow"))) return null;
+  a.extras = keys.filter((k) => pick.includes(k));
   return known && !Object.values(a).some((v) => typeof v === "number" && Number.isNaN(v)) && a.w * a.l >= 200 ? a : null;
 }
 
@@ -44,16 +46,16 @@ export function cleanAnswers(raw: any): Answers | null {
 export function houseExample(): { house: string; city: string; low: string; high: string } | null {
   if (!gharReady()) return null;
   try {
-    const Q = quoteFor(rules(), { city: "Chhindwara", w: 30, l: 50, floors: 2, beds: 3, cars: 1, balconies: 1, extra: 1, size: 1, wall: 1 });
+    const Q = quoteFor(rules(), { city: "Chhindwara", w: 30, l: 50, floors: 2, beds: 3, cars: 1, balconies: 1, extra: 1, size: 1, wall: 1, extras: [] });
     const lakh = (v: number) => String(Math.round(v / 5e4) / 2);
-    return Q.ok ? { house: "30×50 plot · 3BHK · 2 floors", city: "Chhindwara", low: lakh(Q.low), high: lakh(Q.high) } : null;
+    return Q.ok ? { house: "30×50 plot · 3BHK · G+1", city: "Chhindwara", low: lakh(Q.low), high: lakh(Q.high) } : null;
   } catch (e) { console.error("house example", e); return null; }
 }
 
 /** The finished report as one self-contained page (style and logo inside it). */
 export function reportPage(a: Answers, name: string, lang: "hi" | "en") {
   const logo = "data:image/svg+xml;base64," + Buffer.from(fs.readFileSync(path.join(process.cwd(), "public", "ghar", "logo.svg"))).toString("base64");
-  const body = reportBody(quoteFor(rules(), a), name, a.city, savings(), JSON.parse(text("report-en.json")), lang).replaceAll('src="logo.svg"', `src="${logo}"`);
+  const body = reportBody(quoteFor(rules(), a), name, cityLabel(a.city, lang), savings(), JSON.parse(text("report-en.json")), lang).replaceAll('src="logo.svg"', `src="${logo}"`);
   return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title>SahiKaam ghar kharch report</title><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700;800&display=block"><style>${text("report.css")}</style></head><body>${body}</body></html>`;
 }
 
@@ -81,17 +83,6 @@ export async function toPdf(html: string): Promise<ArrayBuffer | null> {
 }
 
 export const docPath = (i: number) => { const d = GHAR_DOCS[i]; const f = d && path.join(bonusDir(), "ghar", d.file); return f && fs.existsSync(f) ? f : null; };
-
-/** After payment: the backup link by email. Called from lib/grant.ts, once per paid order. */
-export async function sendReportMail(orderId: string, email: string | null) {
-  if (!email || !isEmailConfigured) return;
-  const link = `${SITE_URL}/api/ghar/report/${orderId}?t=${downloadToken(orderId)}`;
-  const docs = GHAR_DOCS.map((d, i) => ({ title: d.title, url: `${link}&f=${i + 1}`, ok: Boolean(docPath(i)) })).filter((d) => d.ok);
-  const all = [{ title: "घर खर्च रिपोर्ट / House cost report", url: link }, ...docs];
-  await sendMail(email, "आपकी घर खर्च रिपोर्ट / Your house cost report",
-    `<div style="font-family:sans-serif;font-size:16px"><h2>₹${GHAR_PRICE} मिल गए / Payment received</h2><p>रिपोर्ट कभी भी यहाँ से डाउनलोड कीजिए, लॉगिन नहीं चाहिए।<br>Download it any time, no login needed.</p>${all.map((d) => `<p><a href="${d.url}" style="display:inline-block;background:#d63c06;color:#fff;padding:12px 24px;border-radius:12px;text-decoration:none;font-weight:bold">${d.title}</a></p>`).join("")}</div>`,
-    `₹${GHAR_PRICE} मिल गए / Payment received\n${all.map((d) => `${d.title}: ${d.url}`).join("\n")}`);
-}
 
 export const leadByOrder = (orderId: string) => one<{ report_html: string | null }>("SELECT report_html FROM house_leads WHERE order_id = ?", [orderId]);
 export const saveLead = (id: string, mobile: string, a: Answers, low: number, high: number, lang: string, source: string) =>

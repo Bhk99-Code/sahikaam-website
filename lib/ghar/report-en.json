@@ -1,5 +1,17 @@
 {
  "units": {
+  "AC": [
+   "AC",
+   "ACs"
+  ],
+  "गीज़र": [
+   "geyser",
+   "geysers"
+  ],
+  "टैंक": [
+   "tank",
+   "tanks"
+  ],
   "कनेक्शन": [
    "connection",
    "connections"
@@ -138,6 +150,23 @@
   ]
  },
  "text": {
+  "PVC केसिंग, पूरी गहराई": "PVC casing, full depth",
+  "केबल, रस्सी और पाइप": "Cable, rope and pipe",
+  "मोटर": "Motor",
+  "400 फुट गहराई मानी है। नीचे की ज़मीन सख़्त हो तो केसिंग कम लगेगी।": "A depth of 400 ft is assumed. If the ground below is hard, less casing is needed.",
+  "हॉल और बेडरूम की सीलिंग": "Ceiling of the hall and bedrooms",
+  "मॉड्यूलर किचन, नीचे के कैबिनेट": "Modular kitchen, lower cabinets",
+  "नीचे के कैबिनेट": "Lower cabinets",
+  "मॉड्यूलर किचन, ऊपर के कैबिनेट": "Modular kitchen, upper cabinets",
+  "ऊपर के कैबिनेट": "Upper cabinets",
+  "AC": "AC",
+  "AC की मशीन": "AC unit",
+  "फ़िटिंग": "Fitting",
+  "पाइप और गैस": "Pipe and gas",
+  "हर बेडरूम में एक और हॉल में एक। बड़े AC का दाम ज़्यादा होगा।": "One in every bedroom and one in the hall. Bigger ACs cost more.",
+  "गीज़र": "Geyser",
+  "इन्वर्टर और बैटरी": "Inverter and battery",
+  "इस पर AC नहीं चलेगा।": "It will not run an AC.",
   "घर बनवाने से पहले अपना वास्तु चेक करवाएँ": "Get your Vastu checked before you build",
   "गृहवास्तु आपके नक्शे के हर कमरे और मेन दरवाज़े की वास्तु जाँच करके रिपोर्ट देता है, हिंदी या अंग्रेज़ी में। नक्शा पक्का होने से पहले करवा लें, तब बदलाव आसान रहता है। यह सेवा अलग से खरीदनी होती है।": "Grahvastu checks every room and the main door on your house plan and gives a Vastu report, in Hindi or English. Do it before the plan is final, when changes are still easy. This is a separate paid service.",
   "वास्तु चेक करवाएँ": "Get a Vastu check",

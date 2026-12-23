@@ -91,6 +91,17 @@ export async function findOrCreateUser(id: Identity): Promise<User> {
   return user;
 }
 
+/** The house-cost page asks for a mobile number and a name, no email. The account only holds the order; nobody is signed in by it. */
+export async function findOrCreatePhoneUser(phone: string, name: string): Promise<User> {
+  const find = () => one<User>("SELECT id, email, phone FROM users WHERE phone = ?", [phone]);
+  const existing = await find();
+  if (existing) return existing;
+  const user: User = { id: crypto.randomUUID(), email: null, phone };
+  try { await run("INSERT INTO users (id, email, phone, name, created_at) VALUES (?, NULL, ?, ?, ?)", [user.id, phone, name, now()]); }
+  catch (e) { const other = await find(); if (other) return other; throw e; } // two presses at once
+  return user;
+}
+
 type SendResult = { ok: true; devCode?: string } | { ok: false; error: string; status?: number };
 
 /** Creates a 6-digit code and sends it by email or SMS. In local preview it returns the code instead. */

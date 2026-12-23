@@ -20,6 +20,14 @@ export async function createRazorpayOrder(amountRupees: number, receipt: string,
   return (await res.json()) as { id: string; amount: number; currency: string };
 }
 
+/** The captured payment of an order, asked from Razorpay itself. For a buyer whose page closed before it could confirm the payment. */
+export async function capturedPayment(razorpayOrderId: string) {
+  const res = await fetch(`${API}/orders/${encodeURIComponent(razorpayOrderId)}/payments`, { headers: { Authorization: authHeader() }, cache: "no-store", signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error("Razorpay payments failed: " + res.status);
+  const { items } = (await res.json()) as { items?: { id: string; status: string; amount: number; currency: string }[] };
+  return items?.find((p) => p.status === "captured" && p.currency === "INR") ?? null;
+}
+
 function safeEqual(a: string, b: string) {
   const ab = Buffer.from(a);
   const bb = Buffer.from(b);

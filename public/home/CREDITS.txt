@@ -1,2 +1,3 @@
 house.jpg: "Modern Residential House with Contemporary Design" by Sahil Hansda, Pexels photo 32031452, cropped.
 Pexels License: free for commercial use, credit not required. https://www.pexels.com/license/
+City names and places in /ghar/cities.js and /ghar/towns.json: GeoNames (https://www.geonames.org), CC BY 4.0, shortened; a few places added by hand.
