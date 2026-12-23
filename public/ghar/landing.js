@@ -161,7 +161,7 @@ async function ask(mobile){
   const r = await fetch('/api/ghar/estimate', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({a: A, mobile, lang: L})});
   if (!r.ok) throw Error('estimate ' + r.status); return r.json();
 }
-const busy = async (b, f, err) => { b.disabled = true; try { await f(); } catch (e) { console.error(e); fail(err, T.e_net); } b.disabled = false; };
+const busy = async (b, f, err) => { b.disabled = true; try { await f(); } catch (e) { console.error(e); fail(err, e.say || T.e_net); } b.disabled = false; };
 $('form').addEventListener('submit', async e => {
   e.preventDefault();
   if (step === 1) { settle(); if (!A.city) { $('city').focus(); return fail('err', T.e_city); } const ok = v => v >= 10 && v <= 200; if (!ok(A.w) || !ok(A.l)) return fail('err', T.e_plot); if (A.w * A.l < 200) return fail('err', T.e_small); }
@@ -181,13 +181,13 @@ $('gate').addEventListener('submit', async e => {
 $('pay').addEventListener('submit', e => {
   e.preventDefault();
   if (!$('nm').value.trim()) { $('nm').focus(); return fail('err3', T.e_name); }
-  fail('err3'); track('InitiateCheckout', {content_name: 'ghar-kharch-report', value: 499, currency: 'INR'});
+  fail('err3'); track('InitiateCheckout', {content_name: 'ghar-kharch-report', value: window.GHAR_EXT?.total() ?? 499, currency: 'INR'});
   if (LIVE) busy($('paybtn'), pay, 'err3'); else { $('pay').hidden = true; $('mock').hidden = false; }
 });
 const post = async (u, b) => { const r = await fetch(u, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); if (!r.ok) throw Error(u + ' ' + r.status); return r.json(); };
 /* real payment: server makes the order, Razorpay takes the money, server checks its signature before the report opens */
 async function pay(){
-  const name = $('nm').value.trim(), o = await post('/api/ghar/order', {lead: Q.lead, name, lang: L});
+  const name = $('nm').value.trim(), o = await (window.GHAR_EXT?.order ?? (b => post('/api/ghar/order', b)))({lead: Q.lead, name, lang: L});
   /* kept before the payment window opens: a UPI app can reload this page, and then the report is still found */
   remember({id: o.id, t: o.token, name}); const mine = {orderId: o.id, token: o.token}, ok = r => { order = r; track('Purchase', {content_name: 'ghar-kharch-report', value: o.amount, currency: 'INR'}); finish(); };
   await new Promise((done, stop) => {
