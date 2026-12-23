@@ -152,7 +152,7 @@ async function pay(){
 }
 $('nopay').onclick = () => { $('mock').hidden = true; $('pay').hidden = false; };
 const finish = () => {
-  if (LIVE) each('#docs button', (b, i) => { b.disabled = false; b.onclick = () => { location.href = `/api/ghar/report/${order.orderId}?t=${order.token}&f=${i + 1}`; }; });
+  if (LIVE) each('#docs button', (b, i) => { b.hidden = !B.docs[i]; b.disabled = false; b.onclick = () => { location.href = `/api/ghar/report/${order.orderId}?t=${order.token}&f=${i + 1}`; }; });
   $('pay').hidden = $('mock').hidden = true; $('done').hidden = false; $('stick').hidden = true; paid(); $('done').focus(); };
 $('paid').onclick = finish;
 const paid = () => { $('d_h').textContent = t(T.dh($('nm').value.trim())); $('d_mail').textContent = t((LIVE ? T.dmlive : T.dm)($('em').value.trim())); };
@@ -167,10 +167,13 @@ $('open').onclick = () => {
 $('close').onclick = () => { $('rep').hidden = true; $('land').hidden = false; scrollTo(0, from); };
 $('lang').onclick = () => { L = L === 'hi' ? 'en' : 'hi'; draw(); if (!$('done').hidden) paid(); keep(); };
 
+/* a paper that is not on the server yet is neither promised nor offered */
+const papers = has => { document.querySelector('[data-t="g4"]').hidden = !(has[0] && has[1]); document.querySelector('[data-t="g5"]').hidden = !(has[2] && has[3]); };
+
 /* answers survive a reload of the sample; number, name and email are not kept */
 const keep = () => window.claude?.hot?.snapshot(() => ({A, L, step}));
 const boot = async d => {
-  const get = async f => (await fetch(f)).json(); if (LIVE) B = SAVE = await get('/api/ghar/estimate');
+  const get = async f => (await fetch(f)).json(); if (LIVE) { B = SAVE = await get('/api/ghar/estimate'); papers(B.docs); }
   else { [book, SAVE, REN, RCSS] = await Promise.all([get('rulebook.json'), get('savings.json'), get('report-en.json'), fetch('report.css').then(r => r.text())]); B = formData(book, SAVE); }
   if (d?.A) { A = {...A, ...d.A}; L = d.L; step = d.step; }
   draw(); show('form', false);

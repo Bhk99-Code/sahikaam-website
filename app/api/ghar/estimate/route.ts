@@ -2,16 +2,16 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { normalizePhone } from "@/lib/auth";
 import { hit } from "@/lib/rateLimit";
-import { cleanAnswers, gharReady, rules, saveLead, savings } from "@/lib/ghar/server";
+import { cleanAnswers, docPath, GHAR_DOCS, gharReady, rules, saveLead, savings } from "@/lib/ghar/server";
 import { formData, publicView, quoteFor } from "@/lib/ghar/quote.js";
 
 export const dynamic = "force-dynamic";
 const notReady = () => NextResponse.json({ error: "not ready" }, { status: 503 });
 
-/** The form's lists: city names and room sizes, no rates. */
+/** The form's lists: city names and room sizes, no rates. docs says which papers are on the server, so the page promises only those. */
 export async function GET() {
   if (!gharReady()) return notReady();
-  return NextResponse.json(formData(rules(), savings()), { headers: { "Cache-Control": "public, max-age=3600" } });
+  return NextResponse.json({ ...formData(rules(), savings()), docs: GHAR_DOCS.map((_, i) => Boolean(docPath(i))) }, { headers: { "Cache-Control": "public, max-age=300" } });
 }
 
 /** Without a mobile number only the lower end comes back. With one, the lead is saved and the full range is given. No code is sent. */
