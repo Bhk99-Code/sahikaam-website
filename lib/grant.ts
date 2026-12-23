@@ -6,6 +6,7 @@ import { sendMail } from "./mail";
 import { sendCode } from "./auth";
 import { isEmailConfigured, isProduction, SITE_URL } from "./env";
 import { downloadToken } from "./downloadToken";
+import { GHAR_SLUG, sendReportMail } from "./ghar/server";
 
 /**
  * Marks an order paid and gives the buyer access to the product
@@ -26,6 +27,14 @@ export async function markPaidAndGrant(razorpayOrderId: string, razorpayPaymentI
   if (!wasAlreadyPaid) {
     await run("UPDATE orders SET status = 'paid', razorpay_payment_id = ?, paid_at = ? WHERE id = ? AND status <> 'paid'",
       [razorpayPaymentId, Date.now(), order.id]);
+  }
+  // The house-cost report is not a library book: its buyer gets the report link, not a library sign-in.
+  if (order.product_slug === GHAR_SLUG) {
+    if (!wasAlreadyPaid) {
+      const buyer = await one<{ email: string | null }>("SELECT email FROM users WHERE id = ?", [order.user_id]);
+      sendReportMail(order.id, buyer?.email ?? null).catch((e) => console.error("sendReportMail", e));
+    }
+    return { ok: true as const, orderId: order.id };
   }
   await grantProduct(order.user_id, order.product_slug, order.id);
   // Only on the first paid transition — a guest checkout (app/checkout/[slug]/GuestCheckoutClient.tsx)

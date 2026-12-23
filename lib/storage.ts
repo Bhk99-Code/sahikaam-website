@@ -39,6 +39,9 @@ export const uploadsDir = () => dirFor(process.env.UPLOADS_DIR, "uploads", here(
 export const pagesDir = () => dirFor(process.env.PAGES_DIR, "pages", here("private", "pages"));
 export const photosDir = () => dirFor(process.env.PROFILE_PHOTOS_DIR, "profile-photos", here("private", "profile-photos"));
 
+/** House-cost page: rulebook.json, savings.json and the cover picture. Never in git. */
+export const gharDir = () => dirFor(process.env.GHAR_DIR, "ghar", here("private", "ghar"));
+
 export const productsReadPath = () => fileRead(process.env.PRODUCTS_FILE, "products.json", here("content", "products.json"));
 export const productsWritePath = () => fileWrite(process.env.PRODUCTS_FILE, "products.json", here("content", "products.json"));
 export const couponsReadPath = () => fileRead(process.env.COUPONS_FILE, "coupons.json", here("content", "coupons.json"));

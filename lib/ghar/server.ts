@@ -1,0 +1,88 @@
+import "server-only";
+import fs from "fs";
+import path from "path";
+import { one, run } from "@/lib/db";
+import { sendMail } from "@/lib/mail";
+import { isEmailConfigured, SITE_URL } from "@/lib/env";
+import { downloadToken } from "@/lib/downloadToken";
+import { bonusDir, gharDir } from "@/lib/storage";
+import { quoteFor } from "./quote.js";
+import { reportBody } from "./report.js";
+
+/**
+ * House-cost report sold from the ad page /ghar-kharch.
+ * This repository is public, so the rates are NOT in it: rulebook.json (every rate and rule), savings.json (the savings figures)
+ * and, if wanted, house.jpg (cover picture) sit in the private storage folder "ghar". Without the two files the page answers 503.
+ */
+export const GHAR_SLUG = "ghar-kharch-report";
+export const GHAR_PRICE = 499;
+/** Files that go with every report; put the PDFs in <bonus folder>/ghar/. */
+export const GHAR_DOCS = [
+  { file: "agreement-format.pdf", title: "Labour agreement format" }, { file: "agreement-guide.pdf", title: "Agreement guide" },
+  { file: "checklist.pdf", title: "House checklist" }, { file: "self-check-book.pdf", title: "House self-check book" },
+];
+
+const dir = path.join(process.cwd(), "lib", "ghar");
+export const text = (f: string) => fs.readFileSync(path.join(dir, f), "utf8");
+const secret = (f: string) => JSON.parse(fs.readFileSync(path.join(gharDir(), f), "utf8"));
+export const rules = () => secret("rulebook.json");
+export const savings = () => secret("savings.json");
+export const gharReady = () => ["rulebook.json", "savings.json"].every((f) => fs.existsSync(path.join(gharDir(), f)));
+
+export type Answers = { city: string; w: number; l: number; floors: number; beds: number; cars: number; balconies: number; extra: number; size: number; wall: number };
+
+/** Only whole, in-range answers and a city from the list get through; anything else is null. */
+export function cleanAnswers(raw: any): Answers | null {
+  const n = (k: string, a: number, b: number) => { const v = Number(raw?.[k]); return Number.isInteger(v) && v >= a && v <= b ? v : NaN; };
+  const m = (k: string) => { const v = Math.round(Number(raw?.[k]) * 10) / 10; return v >= 10 && v <= 200 ? v : NaN; };
+  const a = { city: String(raw?.city ?? ""), w: m("w"), l: m("l"), floors: n("floors", 0, 4), beds: n("beds", 1, 5), cars: n("cars", 0, 3), balconies: n("balconies", 0, 3), extra: n("extra", 0, 3), size: n("size", 0, 3), wall: n("wall", 0, 4) };
+  const known = Object.values(rules().cities.states as Record<string, [string][]>).some((l) => l.some((c) => c[0] === a.city));
+  return known && !Object.values(a).some((v) => typeof v === "number" && Number.isNaN(v)) && a.w * a.l >= 200 ? a : null;
+}
+
+/** The finished report as one self-contained page (style and logo inside it). */
+export function reportPage(a: Answers, name: string, lang: "hi" | "en") {
+  const logo = "data:image/svg+xml;base64," + Buffer.from(fs.readFileSync(path.join(process.cwd(), "public", "ghar", "logo.svg"))).toString("base64");
+  const body = reportBody(quoteFor(rules(), a), name, a.city, savings(), JSON.parse(text("report-en.json")), lang).replaceAll('src="logo.svg"', `src="${logo}"`);
+  return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title>SahiKaam ghar kharch report</title><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700;800&display=block"><style>${text("report.css")}</style></head><body>${body}</body></html>`;
+}
+
+/** The kept report as the buyer sees it: the cover picture goes in only now, so it is not stored again with every order. */
+export function withPicture(html: string) {
+  const f = path.join(gharDir(), "house.jpg"), en = html.includes('<html lang="en">');
+  if (!fs.existsSync(f)) return html;
+  const alt = en ? "Picture of a house front" : "घर के सामने का चित्र", cap = en ? "The picture is only for illustration. The front of your house will be different." : "चित्र सिर्फ़ दिखाने के लिए है। आपके घर का सामना अलग होगा।";
+  return html.replace("<!--pic-->", () => `<img class="pic" src="data:image/jpeg;base64,${fs.readFileSync(f).toString("base64")}" alt="${alt}"><p class="cap s">${cap}</p>`);
+}
+
+/** HTML to PDF by the small service in services/report-pdf (REPORT_PDF_URL). Null when it is not set up or fails. */
+export async function toPdf(html: string): Promise<ArrayBuffer | null> {
+  const url = process.env.REPORT_PDF_URL;
+  if (!url) return null;
+  // The PDF maker sits on the server's inside network with no way out, so letters and pictures travel inside the page.
+  const fonts = [400, 600, 700, 800].map((w) => `@font-face{font-family:Mukta;font-weight:${w};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(dir, "fonts", `mukta-${w}.woff2`)).toString("base64")}) format("woff2")}`).join("");
+  const logo = html.match(/src="(data:image\/svg\+xml;base64,[^"]+)"/)?.[1] ?? "", word = html.includes('<html lang="en">') ? "House cost report" : "घर खर्च रिपोर्ट";
+  const page = html.replace(/<link rel="stylesheet"[^>]*>/, () => `<style>${fonts}</style>`).replace("</style></head><body>", () => `${text("report-pdf.css")}</style></head><body><div class="lead"><img src="${logo}"><span>${word}</span></div>`);
+  try {
+    const res = await fetch(`${url.replace(/\/$/, "")}/pdf`, { method: "POST", headers: { "Content-Type": "text/html; charset=utf-8" }, body: page, signal: AbortSignal.timeout(30_000) });
+    if (!res.ok) throw new Error(`report-pdf ${res.status}`);
+    return await res.arrayBuffer();
+  } catch (e) { console.error("report pdf", e); return null; }
+}
+
+export const docPath = (i: number) => { const d = GHAR_DOCS[i]; const f = d && path.join(bonusDir(), "ghar", d.file); return f && fs.existsSync(f) ? f : null; };
+
+/** After payment: the backup link by email. Called from lib/grant.ts, once per paid order. */
+export async function sendReportMail(orderId: string, email: string | null) {
+  if (!email || !isEmailConfigured) return;
+  const link = `${SITE_URL}/api/ghar/report/${orderId}?t=${downloadToken(orderId)}`;
+  const docs = GHAR_DOCS.map((d, i) => ({ title: d.title, url: `${link}&f=${i + 1}`, ok: Boolean(docPath(i)) })).filter((d) => d.ok);
+  const all = [{ title: "घर खर्च रिपोर्ट / House cost report", url: link }, ...docs];
+  await sendMail(email, "आपकी घर खर्च रिपोर्ट / Your house cost report",
+    `<div style="font-family:sans-serif;font-size:16px"><h2>₹${GHAR_PRICE} मिल गए / Payment received</h2><p>रिपोर्ट कभी भी यहाँ से डाउनलोड कीजिए, लॉगिन नहीं चाहिए।<br>Download it any time, no login needed.</p>${all.map((d) => `<p><a href="${d.url}" style="display:inline-block;background:#d63c06;color:#fff;padding:12px 24px;border-radius:12px;text-decoration:none;font-weight:bold">${d.title}</a></p>`).join("")}</div>`,
+    `₹${GHAR_PRICE} मिल गए / Payment received\n${all.map((d) => `${d.title}: ${d.url}`).join("\n")}`);
+}
+
+export const leadByOrder = (orderId: string) => one<{ report_html: string | null }>("SELECT report_html FROM house_leads WHERE order_id = ?", [orderId]);
+export const saveLead = (id: string, mobile: string, a: Answers, low: number, high: number, lang: string, source: string) =>
+  run("INSERT INTO house_leads (id, mobile, answers, low, high, lang, source, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [id, mobile, JSON.stringify(a), Math.round(low), Math.round(high), lang, source, Date.now()]);

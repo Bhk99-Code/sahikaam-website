@@ -1,0 +1,1 @@
+export function quoteFor(B: any, a: any): any; export function publicView(Q: any, S: any, full: boolean): any; export function formData(B: any, S: any): any; export function slabOf(S: any, total: number): number;

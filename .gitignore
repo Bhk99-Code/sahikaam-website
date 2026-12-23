@@ -45,5 +45,7 @@ yarn-error.log*
 !/private/profile-photos/.keep
 /private/covers/*
 !/private/covers/.keep
+/private/ghar/*
+!/private/ghar/.keep
 /private/pages/
 /private/uploads/

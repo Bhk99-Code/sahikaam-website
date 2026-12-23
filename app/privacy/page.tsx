@@ -14,6 +14,7 @@ export default function Privacy() {
         <li><b>Account:</b> your email address, used to sign you in.</li>
         <li><b>Orders:</b> what you bought, the amount, the date and the Razorpay payment/order ID.</li>
         <li><b>Reading:</b> the page you reached, so the book reopens where you left off.</li>
+        <li><b>House cost estimate:</b> the mobile number and the house details you enter, and your name and email if you buy the report. We may contact you on that number about your estimate and report.</li>
       </ul>
       <p>Card, UPI and bank details are collected by Razorpay and never reach our servers.</p>
       <h2>How we use it</h2>

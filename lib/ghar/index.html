@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<title>घर का खर्च जानिए</title>
+<meta name="claude:search" content="SahiKaam landing page in Hindi and English for people building a house in India. A three-step form (city, plot, floors; BHK, parking, balconies; extra bathrooms, room size, boundary wall) gives a free rough cost after a mobile number, then shows how much could be saved and sells a detailed report for ₹499 with a sample payment and download screen. Light orange, with a drawing of the house that changes with the answers. Other names: ghar kharch, house cost estimate, ad landing page.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="wide.css" media="(min-width:860px)">
+</head>
+<body>
+<!--sample--><div class="try"><div class="w" id="try" data-t="try">नमूना पेज। आपका नंबर कहीं नहीं जाता और पैसे नहीं कटते।</div></div><!--/sample-->
+<div id="land">
+<header class="hero">
+  <div class="w head"><img src="logo.svg" alt="SahiKaam" width="148" height="36"><button type="button" id="lang" lang="en">English</button></div>
+  <div class="w">
+    <div class="top"><h1 data-t="h1">आपका घर कितने में बनेगा?</h1><p data-t="sub">9 आसान सवालों के जवाब दीजिए और मोटा खर्च मुफ़्त में देखिए।</p></div>
+    <svg class="house" id="house" viewBox="0 0 400 250" role="img" aria-label="आपके जवाबों से बनता घर"></svg>
+    <main class="card" id="ask">
+      <form id="form" novalidate>
+        <div class="stepno" id="stepno" aria-live="polite"></div>
+        <div class="bar" id="bar" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div data-step="1">
+          <div class="f"><label for="city" data-t="q_city">घर किस शहर में बनेगा?</label><select id="city"></select></div>
+          <fieldset class="f"><legend data-t="q_plot">प्लॉट कितना बड़ा है?</legend><div class="two">
+            <div><label class="s" for="pw" data-t="wid">चौड़ाई</label><div class="unit"><input id="pw" type="number" inputmode="decimal" min="10" max="200"><span data-t="ft">फुट</span></div></div>
+            <div><label class="s" for="pl" data-t="len">लंबाई</label><div class="unit"><input id="pl" type="number" inputmode="decimal" min="10" max="200"><span data-t="ft">फुट</span></div></div></div>
+            <small id="plotnote"></small></fieldset>
+          <fieldset class="f"><legend data-t="q_floors">कितनी मंज़िल बनानी है?</legend><div class="seg" id="g-floors"></div></fieldset>
+        </div>
+        <div data-step="2" hidden>
+          <fieldset class="f"><legend data-t="q_beds">कितने बेडरूम चाहिए?</legend><div class="seg" id="g-beds"></div><small data-t="n_beds">हर बेडरूम के साथ एक बाथरूम जोड़ा है।</small></fieldset>
+          <fieldset class="f"><legend data-t="q_cars">कितनी कार की पार्किंग?</legend><div class="seg" id="g-cars"></div></fieldset>
+          <fieldset class="f"><legend data-t="q_balc">कितनी बालकनी?</legend><div class="seg" id="g-balconies"></div><small id="balnote" data-t="n_balc" hidden>एक मंज़िल के घर में बालकनी नहीं गिनी जाती।</small></fieldset>
+        </div>
+        <div data-step="3" hidden>
+          <fieldset class="f"><legend data-t="q_extra">बेडरूम वालों के अलावा कितने बाथरूम?</legend><div class="seg" id="g-extra"></div></fieldset>
+          <fieldset class="f"><legend data-t="q_size">कमरे कितने बड़े चाहिए?</legend><div class="seg wide" id="g-size"></div></fieldset>
+          <fieldset class="f"><legend data-t="q_wall">बाउंड्री वॉल कितनी तरफ़?</legend><div class="seg wide" id="g-wall"></div></fieldset>
+        </div>
+        <p class="err" id="err" role="alert" hidden></p>
+        <div class="nav"><button type="button" class="back" id="back" data-t="back" hidden>पीछे</button><button class="go" id="next"></button></div>
+      </form>
+
+      <form id="gate" novalidate hidden>
+        <p class="lab" data-t="ready">आपके घर का अंदाज़ा तैयार है</p>
+        <p class="big" id="half"></p>
+        <div class="f" style="margin-top:16px"><label for="mob" data-t="q_mob">पूरा अंदाज़ा देखने के लिए मोबाइल नंबर लिखिए</label>
+          <input id="mob" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="14" data-clarity-mask="true"><small data-t="n_mob">OTP नहीं आएगा। इस नंबर पर SahiKaam आपके अंदाज़े और रिपोर्ट के बारे में संपर्क कर सकता है।</small></div>
+        <p class="err" id="err2" role="alert" hidden></p>
+        <button class="go" data-t="show">मेरा खर्च दिखाइए</button>
+        <button type="button" class="link" data-edit data-t="edit">जवाब बदलने हैं</button>
+      </form>
+
+      <div id="answer" tabindex="-1" hidden>
+        <p class="lab" data-t="yours">आपके घर का मोटा खर्च</p>
+        <p class="big" id="range"></p>
+        <p id="where"></p>
+        <p class="fit" id="fit" hidden></p>
+        <div class="facts" id="facts"></div>
+        <div class="save"><span data-t="save1">सही जानकारी हो तो पूरे ठेके के मुक़ाबले</span><b id="saveline"></b><span data-t="save2">तक बचा सकते हैं। कैसे, यह ₹499 की रिपोर्ट में है।</span></div>
+        <a class="btn go" href="#kit" data-t="see">पूरी रिपोर्ट देखिए</a>
+        <button type="button" class="link" data-edit data-t="edit">जवाब बदलने हैं</button>
+        <p class="s" data-t="rough">यह बिना नक्शे का अंदाज़ा है, कोटेशन नहीं।</p>
+      </div>
+    </main>
+  </div>
+</header>
+
+<section class="sec"><div class="w">
+  <h2 data-t="s_h">हर चीज़ का हिसाब हाथ में हो तो खर्च बचता है</h2>
+  <p class="lead" data-t="s_lead">पूरा ठेका देने पर ठेकेदार आम तौर पर अपना 10 से 15% जोड़ता है। गिनती हाथ में हो तो सामान आप खुद खरीद सकते हैं और मज़दूरी का ठेका अलग दे सकते हैं।</p>
+  <div class="split">
+    <div><ul class="slab" id="slab"></ul><p class="s fine" data-t="s_note">यह निर्माण के काम के अनुभव से निकला अंदाज़ा है, गारंटी नहीं। आपकी बचत घर, शहर और ठेकेदार पर टिकी है।</p></div>
+    <ul class="why">
+      <li><h3 data-t="w1">माल की बर्बादी कम</h3><p data-t="w1t">कितना सीमेंट, सरिया और टाइल लगेगी, पहले से पता हो तो ज़्यादा माल नहीं आता।</p></li>
+      <li><h3 data-t="w2">छोटे सामान पहले से लिखित में</h3><p data-t="w2t">जो चीज़ें एग्रीमेंट में नहीं लिखीं, वही बाद में अलग से पैसे माँगती हैं।</p></li>
+      <li><h3 data-t="w3">माल की चोरी पर नज़र</h3><p data-t="w3t">हर हिस्से की गिनती हाथ में हो तो आया और लगा माल मिलाया जा सकता है।</p></li>
+      <li><h3 data-t="w4">अच्छी टाइल कम दाम में</h3><p data-t="w4t">कितनी टाइल चाहिए, यह पता हो तो आप दुकानों के रेट मिलाकर एक साथ खरीद सकते हैं।</p></li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="sec kit" id="kit"><div class="w">
+  <h2 data-t="k_h">आपके घर की पूरी रिपोर्ट</h2>
+  <p class="price">₹499</p>
+  <div class="split">
+    <div class="sheet"><img src="logo.svg" alt=""><h3 data-t="k_sheet">हर चीज़: कितनी, किस रेट पर, कितने की</h3><ul id="sheet"></ul></div>
+    <div>
+      <ul class="gets">
+        <li data-t="g1">आपके जवाबों से बना हिसाब, सामान और मज़दूरी अलग-अलग</li>
+        <li data-t="g2">सीमेंट की बोरी, सरिये के किलो, ईंट और टाइल की पूरी गिनती</li>
+        <li data-t="g3">बचत का हिस्सा: कहाँ, कैसे और अंदाज़न कितनी</li>
+        <li data-t="g4">लेबर ठेकेदार के साथ एग्रीमेंट का फ़ॉर्मेट और उसे भरने की गाइड</li>
+        <li data-t="g5">नींव से पेंट तक की चेकलिस्ट और घर खुद जाँचने की किताब</li>
+      </ul>
+      <div class="card" id="buy">
+        <div id="first"><p style="margin-bottom:14px" data-t="first">रिपोर्ट आपके घर के हिसाब से बनती है, इसलिए पहले 9 सवालों के जवाब दीजिए।</p><a class="btn go" href="#ask" data-t="start">सवाल शुरू कीजिए</a></div>
+        <form id="pay" novalidate hidden>
+          <h3 style="margin-bottom:12px" data-t="p_h">रिपोर्ट अभी डाउनलोड कीजिए</h3>
+          <div class="f"><label for="nm" data-t="p_name">रिपोर्ट पर किसका नाम लिखें?</label><input id="nm" autocomplete="name" maxlength="60" data-clarity-mask="true"></div>
+          <div class="f"><label for="em" data-t="p_mail">ईमेल</label><input id="em" type="email" inputmode="email" autocomplete="email" maxlength="120" data-clarity-mask="true"><small data-t="p_mailn">रिपोर्ट यहीं डाउनलोड होगी। उसका लिंक ईमेल पर भी आएगा, ताकि खो न जाए।</small></div>
+          <p class="err" id="err3" role="alert" hidden></p>
+          <button class="go" id="paybtn" data-t="p_btn">₹499 दीजिए और रिपोर्ट लीजिए</button>
+          <p class="s fine" data-t="p_fine">UPI, कार्ड और नेट बैंकिंग। अकाउंट नहीं बनाना है। पैसा दो बार कटे या रिपोर्ट न खुले तो पैसा वापस होता है।</p>
+        </form>
+        <div class="mock" id="mock" hidden><h3 data-t="m_h">नमूना भुगतान</h3><p data-t="m_t">असली साइट पर यहाँ Razorpay की ₹499 वाली खिड़की खुलेगी।</p><button type="button" class="go" id="paid" data-t="m_ok">भुगतान हो गया, ऐसा मानिए</button><button type="button" class="link" id="nopay" data-t="m_no">वापस</button></div>
+        <div class="done" id="done" tabindex="-1" hidden><p class="lab" data-t="d_ok">₹499 मिल गए</p><h3 id="d_h"></h3>
+          <div class="dl"><button type="button" class="btn go" id="open"><span data-t="d_rep">घर की रिपोर्ट खोलिए</span><span>PDF</span></button><div id="docs" class="dl" style="margin:0"></div></div>
+          <p class="s" id="d_mail"></p><!--sample--><p class="s" data-t="d_note" style="margin-top:8px">नमूने में रिपोर्ट इसी पेज पर खुलती है। असली साइट पर इसकी PDF और साथ के चारों काग़ज़ डाउनलोड होंगे।</p><!--/sample--></div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section class="sec"><div class="w">
+  <h2 data-t="f_h" style="margin-bottom:12px">पैसे देने से पहले जान लीजिए</h2>
+  <details open><summary data-t="f1">अंदाज़ा कितना सही है?</summary><p id="f1t"></p></details>
+  <details><summary data-t="f2">इस खर्च में क्या नहीं जुड़ा?</summary><p id="f2t"></p></details>
+  <details><summary data-t="f3">रिपोर्ट कब और कैसे मिलेगी?</summary><p data-t="f3t">पैसे देते ही इसी पेज पर डाउनलोड का बटन आएगा। वही लिंक आपके ईमेल पर भी जाएगा। OTP या पासवर्ड नहीं चाहिए।</p></details>
+  <details><summary data-t="f4">क्या पैसा वापस हो सकता है?</summary><p data-t="f4t">रिपोर्ट डिजिटल है और तुरंत मिलती है, इसलिए मिलने के बाद ऑर्डर रद्द नहीं होता। पैसा दो बार कटे, या रिपोर्ट न मिले या न खुले और हम उसे ठीक न कर पाएँ, तो 7 दिन के अंदर लिखिए, पैसा वापस होगा।</p></details>
+</div></section>
+<footer><div class="w"><img src="logo.svg" alt="SahiKaam"><p><a href="mailto:team@sahikaam.com">team@sahikaam.com</a></p><p><a href="https://sahikaam.com/privacy" data-t="l_priv">प्राइवेसी</a><a href="https://sahikaam.com/terms" data-t="l_terms">नियम</a><a href="https://sahikaam.com/refund-policy" data-t="l_ref">रिफ़ंड</a></p></div></footer>
+</div>
+<div id="rep" hidden><div class="repbar"><div class="w"><button type="button" id="close" data-t="r_back">वापस पेज पर</button><span class="s" data-t="r_note">नमूना रिपोर्ट, आपके जवाबों से</span></div></div><div id="repbody" tabindex="-1"></div></div>
+<div class="stick" id="stick" hidden><div class="w"><b><span id="st1"></span><small data-t="st2">आपके घर का मोटा खर्च</small></b><a class="btn" href="#buy" data-t="st3">₹499 की रिपोर्ट</a></div></div>
+<!--sample--><script src="engine.js"></script>
+<script src="quote.js"></script>
+<script src="report.js"></script><!--/sample-->
+<script src="words.js"></script>
+<script src="landing.js"></script>
+</body>
+</html>

@@ -40,6 +40,12 @@ const MYSQL_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS magic_links (
     token_hash VARCHAR(64) PRIMARY KEY, user_id VARCHAR(36) NOT NULL, expires_at BIGINT NOT NULL, used_at BIGINT
   ) CHARACTER SET utf8mb4`,
+  // Answers and numbers from the house-cost ad page (/ghar-kharch), and the report made for each buyer. See lib/ghar.
+  `CREATE TABLE IF NOT EXISTS house_leads (
+    id VARCHAR(36) PRIMARY KEY, mobile VARCHAR(20) NOT NULL, name VARCHAR(191), email VARCHAR(191), answers TEXT NOT NULL,
+    low BIGINT NOT NULL, high BIGINT NOT NULL, lang VARCHAR(2) NOT NULL, source VARCHAR(40), order_id VARCHAR(36) UNIQUE,
+    report_html MEDIUMTEXT, created_at BIGINT NOT NULL
+  ) CHARACTER SET utf8mb4`,
 ];
 
 // Columns added after the first release. Each runs once; "duplicate column" errors are ignored.

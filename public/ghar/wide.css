@@ -1,0 +1,6 @@
+.hero>.w:last-child{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 52px;padding-bottom:52px}
+.top{grid-column:1;padding-top:40px}.top p{font-size:20px}
+.house{grid-column:1;grid-row:2;max-height:none;align-self:end}
+#ask{grid-column:2;grid-row:1/3;margin-top:32px;align-self:start;padding:24px 26px}
+.split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.why li:first-child{padding-top:0}
