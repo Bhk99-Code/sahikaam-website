@@ -55,7 +55,7 @@ window.GHAR_EXT = {total, async order(b){
 
 /* sample pages: one picture per language */
 function pics(){ const l = en() ? 'en' : 'hi'; all('[data-page]').forEach(i => { i.src = `${LIVE ? '/api/ghar/page/' : ''}${l}-${i.dataset.page}.jpg`; const s = i.closest('li')?.querySelector('h3'); i.alt = s ? s.textContent : ''; }); }
-all('#gal button').forEach(b => b.onclick = () => { const i = b.firstElementChild; $('zi').src = i.src; $('zi').alt = i.alt; $('zoom').showModal(); $('zi').parentElement.scrollTo(0, 0); });
+all('#gal li').forEach(l => l.onclick = () => { const i = l.querySelector('img'); $('zi').src = i.src; $('zi').alt = i.alt; $('zoom').showModal(); $('zi').parentElement.scrollTo(0, 0); });
 $('zx').onclick = () => $('zoom').close();
 $('zoom').onclick = e => { if (e.target === $('zoom')) $('zoom').close(); };
 const onLang = new MutationObserver(() => { pics(); show(); }); onLang.observe(document.documentElement, {attributes: true, attributeFilter: ['lang']});
