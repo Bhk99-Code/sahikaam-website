@@ -174,7 +174,7 @@ export function duplicateProduct(slug: string): Result & { slug?: string } {
   while (catalog.products.some((x) => x.slug === copy)) copy = `${slug}-copy-${++n}`;
   const dup = JSON.parse(JSON.stringify(src));
   Object.assign(dup, { slug: copy, title: `${src.title} (Copy)`, is_published: false, editions: [], bonus: [], sort_order: Math.max(0, ...catalog.products.map((x) => Number(x.sort_order) || 0)) + 10 });
-  delete dup.bundle_items; delete dup.variant_of;
+  delete dup.bundle_items; delete dup.variant_of; delete dup.past_bonus; delete dup.past_bonus_before;
   catalog.products.push(dup);
   writeCatalog(catalog);
   return { ok: true, slug: copy, message: `Duplicated — edit "${dup.title}" and publish when ready.` };

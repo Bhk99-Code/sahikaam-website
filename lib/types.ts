@@ -49,6 +49,10 @@ export type Product = {
   variant_of?: string; // another plan of that product (e.g. 6-month pass); kept out of book lists
   editions: Edition[];
   bonus: Bonus[];
+  /** Files no longer sold with this product. Buyers who already paid for them keep them (see bonusFor in lib/data.ts). */
+  past_bonus: Bonus[];
+  /** ISO time the files stopped being included; null = every owner still gets them (nobody is cut off by mistake). */
+  past_bonus_before: string | null;
   sort_order: number;
   is_published: boolean;
 };

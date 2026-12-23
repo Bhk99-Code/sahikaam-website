@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { getProduct, getUser, ownsProduct, bundleCovers, findProduct, getPlans } from "@/lib/data";
+import { getProduct, getUser, ownsProduct, bundleCovers, findProduct, getPlans, bonusFor } from "@/lib/data";
 import { BookCover } from "@/components/BookCover";
 import { BookGallery } from "@/components/BookGallery";
 import { InsideInfographic } from "@/components/InsideInfographic";
@@ -64,6 +64,8 @@ export default async function BookPage({ params }: { params: { slug: string } })
   const plans = getPlans(product);
   // Owning any plan of a pass (6 months or 1 year) counts as owning it.
   const owned = user ? (await Promise.all(plans.map((p) => ownsProduct(user.id, p.slug)))).some(Boolean) : false;
+  // Earlier buyers still see files that are no longer sold with this product.
+  const bonus = user && owned ? await bonusFor(user.id, product) : product.bonus;
   const isBundle = product.type === "bundle";
   const openHref = isBundle ? "/library" : `/read/${product.slug}`;
   const covers = isBundle ? bundleCovers(product) : [];
@@ -105,7 +107,7 @@ export default async function BookPage({ params }: { params: { slug: string } })
                 {product.level && <li className="chip"><Icon name="star" size={14} /> {product.level}</li>}
                 <li className="chip"><Icon name="globe" size={14} /> {isBundle ? "Hindi + English" : product.editions.map((e) => e.label + (e.coming_soon ? " (soon)" : "")).join(" · ")}</li>
                 <li className="chip"><Icon name="check" size={14} /> {accessLabel(product.access_days)}</li>
-                {product.bonus.length > 0 && <li className="chip"><Icon name="gift" size={14} /> {product.bonus.every((b) => /\.xlsx$/i.test(b.file)) ? "Bonus Excel" : "Free bonus"}</li>}
+                {bonus.length > 0 && <li className="chip"><Icon name="gift" size={14} /> {bonus.every((b) => /\.xlsx$/i.test(b.file)) ? "Bonus Excel" : "Free bonus"}</li>}
               </ul>
 
               {plans.length > 1 && !owned ? (
@@ -198,11 +200,11 @@ export default async function BookPage({ params }: { params: { slug: string } })
             </section>
           )}
 
-          {product.bonus.length > 0 && (
+          {bonus.length > 0 && (
             <section>
               <h2 className="font-display text-[26px] font-extrabold text-cream">Free bonus with this book</h2>
               <div className="mt-5 flex flex-col gap-3">
-                {product.bonus.map((b, i) => (
+                {bonus.map((b, i) => (
                   <div key={b.file} className="relative rounded-card bg-brand-gradient p-[1.5px]">
                     <div className="flex items-center gap-4 rounded-[21px] bg-night-2 p-5">
                       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-saffron-500/15 text-saffron-400"><Icon name="gift" size={22} strokeWidth={2} /></span>
@@ -217,7 +219,7 @@ export default async function BookPage({ params }: { params: { slug: string } })
                   </div>
                 ))}
               </div>
-              {!owned && <p className="mt-3 text-[13px] text-fog">{product.bonus.every((b) => /\.xlsx$/i.test(b.file)) ? "Editable Excel" : "Bonus files"} — download from your library after purchase.</p>}
+              {!owned && <p className="mt-3 text-[13px] text-fog">{bonus.every((b) => /\.xlsx$/i.test(b.file)) ? "Editable Excel" : "Bonus files"} — download from your library after purchase.</p>}
             </section>
           )}
 

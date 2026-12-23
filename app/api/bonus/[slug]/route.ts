@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { NextResponse } from "next/server";
-import { getUser, ownsProduct, findProduct } from "@/lib/data";
+import { getUser, ownsProduct, findProduct, bonusFor } from "@/lib/data";
 
 import { bonusDir } from "@/lib/storage";
 const TYPES: Record<string, string> = {
@@ -19,9 +19,10 @@ export async function GET(req: Request, { params }: { params: { slug: string } }
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "login required" }, { status: 401 });
   const product = findProduct(params.slug);
-  const bonus = product?.bonus[Number(new URL(req.url).searchParams.get("i") ?? 0)];
-  if (!product || !bonus) return NextResponse.json({ error: "file not found" }, { status: 404 });
+  if (!product) return NextResponse.json({ error: "file not found" }, { status: 404 });
   if (!(await ownsProduct(user.id, product.slug))) return NextResponse.json({ error: "not purchased" }, { status: 403 });
+  const bonus = (await bonusFor(user.id, product))[Number(new URL(req.url).searchParams.get("i") ?? 0)];
+  if (!bonus) return NextResponse.json({ error: "file not found" }, { status: 404 });
 
   const base = bonusDir();
   const file = path.resolve(base, bonus.file);

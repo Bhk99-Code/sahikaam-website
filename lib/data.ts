@@ -2,7 +2,7 @@ import "server-only";
 import fs from "fs";
 import path from "path";
 import { all, one, run } from "./db";
-import type { Edition, Product } from "./types";
+import type { Bonus, Edition, Product } from "./types";
 
 export { getUser } from "./auth";
 
@@ -37,6 +37,8 @@ function buildProducts(raw: any[]): Product[] {
       access_days: p.access_days ?? null,
       editions,
       bonus: p.bonus ?? [],
+      past_bonus: p.past_bonus ?? [],
+      past_bonus_before: p.past_bonus_before ?? null,
     };
   });
   // "Everything" bundles (the All Access pass and its plans, or any bundle with include_all): every published
@@ -152,6 +154,29 @@ export async function ownsProduct(userId: string, slug: string) {
     return true;
   }
   return false;
+}
+
+/**
+ * The bonus files this owner may download. Files dropped from a product (past_bonus) stay available to anyone who
+ * bought, or had started paying, before past_bonus_before, and to All Access holders, whose pass still lists them.
+ * They come after the current files, so with no current bonus the old download links (?i=0, ?i=1) keep working.
+ */
+export async function bonusFor(userId: string, product: Product): Promise<Bonus[]> {
+  if (!product.past_bonus.length) return product.bonus;
+  const withPast = [...product.bonus, ...product.past_bonus];
+  const cutoff = product.past_bonus_before ? Date.parse(product.past_bonus_before) : NaN;
+  if (Number.isNaN(cutoff)) return withPast;
+  const now = Date.now();
+  const bought = await one(
+    `SELECT 1 AS ok FROM purchases p LEFT JOIN orders o ON o.id = p.order_id
+     WHERE p.user_id = ? AND p.product_slug = ? AND (p.expires_at IS NULL OR p.expires_at > ?) AND (p.created_at < ? OR o.created_at < ?)`,
+    [userId, product.slug, now, cutoff, cutoff]);
+  if (bought) return withPast;
+  const passes = loadProducts().filter((p) => p.include_all).map((p) => p.slug);
+  const pass = passes.length ? await one(
+    `SELECT 1 AS ok FROM purchases WHERE user_id = ? AND product_slug IN (${passes.map(() => "?").join(",")}) AND ${ACTIVE}`,
+    [userId, ...passes, now]) : null;
+  return pass ? withPast : product.bonus;
 }
 
 export async function getProgress(userId: string, slug: string) {

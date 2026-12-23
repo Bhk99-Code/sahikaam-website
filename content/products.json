@@ -5144,10 +5144,10 @@
       "accent": "#97702F",
       "title": "Build Your Home Right — 7 Visual Guides",
       "subtitle": "Before you build your home — from foundation to paint in 3D pictures, plus a complete guide to your agreement with the contractor",
-      "description": "7 books together for anyone building a home, Hindi and English, with 3D pictures. Plus 2 free bonus files: Agreement Templates for working with your contractor and a Construction Checklist for the site.",
-      "price": 1999,
+      "description": "7 books together for anyone building a home, Hindi and English, with 3D pictures.",
+      "price": 999,
       "mrp": 10000,
-      "badge": "7 books + 2 bonus",
+      "badge": "7 books",
       "level": "All levels",
       "sort_order": 8,
       "highlights": [
@@ -5161,10 +5161,6 @@
         },
         {
           "title": "2",
-          "text": "Free bonus files"
-        },
-        {
-          "title": "2",
           "text": "Languages"
         }
       ],
@@ -5173,8 +5169,7 @@
         "The finer points of brickwork, plaster and waterproofing",
         "Plumbing and electrical lines — check them before they go inside the wall",
         "Doing tiles, elevation and paint correctly",
-        "A written agreement with your contractor and correct payments",
-        "A site checklist — tick off every step"
+        "A written agreement with your contractor and correct payments"
       ],
       "chapters": [],
       "inside": [
@@ -5218,7 +5213,9 @@
         "ghar-07-agreement"
       ],
       "access_days": null,
-      "bonus": [
+      "no_coupon": true,
+      "past_bonus_before": "2026-12-23T23:59:59+05:30",
+      "past_bonus": [
         {
           "title": "Agreement Templates (Hindi + English)",
           "text": "2 templates for a written agreement with your contractor — with rates, schedule and payment",
