@@ -44,7 +44,7 @@ export default async function AdminOrders({ searchParams }: { searchParams: { st
             {orders.map((o) => (
               <tr key={o.id} className="card">
                 <td className="rounded-l-2xl px-3 py-3 font-semibold text-cream">
-                  <Link href={`/admin/orders/${o.id}`} className="hover:underline">{findProduct(o.product_slug)?.title ?? o.product_slug}</Link>
+                  <Link href={`/admin/orders/${o.id}`} className="hover:underline">{findProduct(o.product_slug)?.title ?? o.product_slug}{o.addon_slug && ` + ${findProduct(o.addon_slug)?.title ?? o.addon_slug}`}</Link>
                   {o.coupon_code && <span className="ml-2 rounded-full bg-mint/10 px-2 py-0.5 text-[11px] font-bold text-mint">{o.coupon_code}</span>}
                   {o.notes && <span className="ml-2 text-[11px] text-fog" title={o.notes}>📝</span>}
                 </td>

@@ -15,8 +15,8 @@ import { GHAR_SLUG } from "./ghar/server";
  * `paidAmountPaise`, when given, must match the order amount.
  */
 export async function markPaidAndGrant(razorpayOrderId: string, razorpayPaymentId: string | null, paidAmountPaise?: number) {
-  const order = await one<{ id: string; user_id: string; product_slug: string; amount: number; status: string }>(
-    "SELECT id, user_id, product_slug, amount, status FROM orders WHERE razorpay_order_id = ?", [razorpayOrderId]);
+  const order = await one<{ id: string; user_id: string; product_slug: string; addon_slug: string | null; amount: number; status: string }>(
+    "SELECT id, user_id, product_slug, addon_slug, amount, status FROM orders WHERE razorpay_order_id = ?", [razorpayOrderId]);
   if (!order) return { ok: false as const, reason: "order not found" };
   if (paidAmountPaise != null && paidAmountPaise !== Number(order.amount) * 100) {
     console.error("amount mismatch", razorpayOrderId, paidAmountPaise, order.amount);
@@ -29,7 +29,14 @@ export async function markPaidAndGrant(razorpayOrderId: string, razorpayPaymentI
       [razorpayPaymentId, Date.now(), order.id]);
   }
   // The house-cost report is not a library book: its buyer downloads it on the page and needs no library sign-in.
-  if (order.product_slug === GHAR_SLUG) return { ok: true as const, orderId: order.id };
+  // Books bought in the same payment (addon_slug) do go to the library, and their sign-in link goes to the email.
+  if (order.product_slug === GHAR_SLUG) {
+    if (order.addon_slug) {
+      await grantProduct(order.user_id, order.addon_slug, order.id);
+      if (!wasAlreadyPaid) sendAccessMessage(order.user_id).catch((e) => console.error("sendAccessMessage", e));
+    }
+    return { ok: true as const, orderId: order.id };
+  }
   await grantProduct(order.user_id, order.product_slug, order.id);
   // Only on the first paid transition — a guest checkout (app/checkout/[slug]/GuestCheckoutClient.tsx)
   // never verified a code, so this is how they get into their account: a one-tap link for an

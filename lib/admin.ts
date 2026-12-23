@@ -139,13 +139,13 @@ export async function getStats(): Promise<AdminStats> {
 }
 
 export type AdminOrder = {
-  id: string; user_id: string; product_slug: string; amount: number; coupon_code: string | null; status: string;
+  id: string; user_id: string; product_slug: string; addon_slug: string | null; amount: number; coupon_code: string | null; status: string;
   razorpay_order_id: string | null; razorpay_payment_id: string | null; created_at: number; paid_at: number | null;
   notes: string | null; email: string | null; phone: string | null; name: string | null;
 };
 export type OrderFilter = { status?: string; q?: string; from?: string; to?: string; product?: string };
 
-const ORDER_COLS = `o.id, o.user_id, o.product_slug, o.amount, o.coupon_code, o.status, o.razorpay_order_id, o.razorpay_payment_id,
+const ORDER_COLS = `o.id, o.user_id, o.product_slug, o.addon_slug, o.amount, o.coupon_code, o.status, o.razorpay_order_id, o.razorpay_payment_id,
   o.created_at, o.paid_at, o.notes, u.email, u.phone, u.name`;
 
 function orderWhere(f: OrderFilter) {
@@ -201,5 +201,5 @@ export async function ordersCsv(f: OrderFilter): Promise<string> {
   const rows = await listOrders(f, 5000);
   const head = ["Date", "Order ID", "Status", "Book", "Amount", "Coupon", "Name", "Email", "Phone", "Payment ID", "Note"];
   const iso = (t: number | null) => (t ? new Date(Number(t)).toISOString() : "");
-  return [head.map(csv).join(","), ...rows.map((o) => [iso(o.paid_at ?? o.created_at), o.id, o.status, o.product_slug, o.amount, o.coupon_code, o.name, o.email, o.phone, o.razorpay_payment_id, o.notes].map(csv).join(","))].join("\n");
+  return [head.map(csv).join(","), ...rows.map((o) => [iso(o.paid_at ?? o.created_at), o.id, o.status, o.addon_slug ? `${o.product_slug} + ${o.addon_slug}` : o.product_slug, o.amount, o.coupon_code, o.name, o.email, o.phone, o.razorpay_payment_id, o.notes].map(csv).join(","))].join("\n");
 }

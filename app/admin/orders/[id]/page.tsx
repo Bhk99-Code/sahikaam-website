@@ -48,7 +48,7 @@ export default async function AdminOrderPage({ params, searchParams }: { params:
         <section className="card p-5">
           <h2 className="font-display text-[18px] font-bold text-cream">Payment</h2>
           <div className="mt-2 divide-y divide-ink/[0.07]">
-            <Row k="Book">{product ? <Link href={`/admin/books/${product.slug}`} className="hover:underline">{product.title}</Link> : o.product_slug}</Row>
+            <Row k="Book">{product ? <Link href={`/admin/books/${product.slug}`} className="hover:underline">{product.title}</Link> : o.product_slug}{o.addon_slug && ` + ${findProduct(o.addon_slug)?.title ?? o.addon_slug}`}</Row>
             <Row k="Book price">{inr(base)}</Row>
             <Row k={`Discount${o.coupon_code ? ` (${o.coupon_code})` : ""}`}>{discount ? `− ${inr(discount)}` : "—"}</Row>
             <Row k="Total charged"><b>{inr(o.amount)}</b></Row>

@@ -69,6 +69,10 @@ const MIGRATIONS = [
   "ALTER TABLE users ADD COLUMN password_hash VARCHAR(255) NULL",
   // Owner's private note on an order (admin order detail page).
   "ALTER TABLE orders ADD COLUMN notes TEXT NULL",
+  // A second product bought in the same payment (the seven books with the house-cost report). See lib/ghar/books.ts.
+  "ALTER TABLE orders ADD COLUMN addon_slug VARCHAR(120) NULL",
+  // An estimate copied for an order with books points at the estimate it came from.
+  "ALTER TABLE house_leads ADD COLUMN parent_id VARCHAR(36) NULL",
 ];
 
 // SQLite accepts the same statements once the MySQL-only table option is removed.
