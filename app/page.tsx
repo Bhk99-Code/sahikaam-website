@@ -8,6 +8,9 @@ import { accessLabel, rupees } from "@/lib/format";
 import type { Product } from "@/lib/types";
 import { HeroSearch, type SearchItem } from "@/components/HeroSearch";
 import { categoryMap, visibleCategories } from "@/lib/categories";
+import { HeroSlides } from "@/components/HeroSlides";
+import { HouseSlide } from "@/components/HouseSlide";
+import { houseExample } from "@/lib/ghar/server";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +67,7 @@ export default async function Home() {
   const cats = visibleCategories()
     .map((c) => ({ ...c, count: titles.filter((t) => t.category === c.key && t.is_published).length }))
     .filter((c) => c.count > 0);
+  const house = houseExample();
   const stats: [string, string][] = [[String(titles.length), "Ebooks"], ["500+", "Business ideas"], [`${(Math.floor(totalPages / 100) * 100).toLocaleString("en-IN")}+`, "Pages"], ["12", "Excel tools"], ["2", "Languages"]];
 
   return (
@@ -71,50 +75,53 @@ export default async function Home() {
       {/* Hero */}
       <section className="relative">
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[560px] bg-[radial-gradient(60%_60%_at_78%_20%,rgba(255,106,61,0.16),transparent_70%),radial-gradient(40%_50%_at_10%_0%,rgba(255,255,255,0.9),transparent_70%)]" />
-        <div className="container-x relative grid items-center gap-10 pb-10 pt-8 lg:grid-cols-[1.08fr_1fr] lg:gap-6 lg:pb-16 lg:pt-14">
-          <div className="flex min-w-0 flex-col items-start gap-6">
-            <Link href="/books" className="inline-flex items-center gap-2 rounded-full bg-night-2 py-1.5 pl-1.5 pr-4 text-[13px] font-medium text-cream shadow-card transition hover:shadow-lift">
-              <span className="tag-new">New</span> Livestock, recycling and home-building guides <Icon name="chevron" size={15} className="text-fog" />
-            </Link>
-            <h1 className="font-display text-[40px] font-extrabold leading-[1.02] text-cream min-[400px]:text-[46px] sm:text-[60px] lg:text-[68px]">
-              Find the business you can start.<br />
-              <span className="text-gradient">Then build it right.</span>
-            </h1>
-            <p className="max-w-xl text-[17px] leading-relaxed text-cream-2 sm:text-[18px]">
-              {titles.length} ebooks and 500+ business ideas in Hindi and English — with the investment, licences, loans and 5-year numbers behind every idea.
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <Link href="/books" className="btn-primary h-14 w-full px-8 text-[16px] sm:w-auto">Browse all ebooks <Icon name="arrow" size={18} strokeWidth={2.2} /></Link>
-              {allAccess && <Link href="/book/all-access" className="btn-ghost h-14 w-full px-7 text-[16px] sm:w-auto">All Access · {passPrice}</Link>}
+        <HeroSlides labels={["Business ebooks", "House calculator"]}>
+          <div className="container-x relative grid items-center gap-10 pb-10 pt-8 lg:grid-cols-[1.08fr_1fr] lg:gap-6 lg:pb-16 lg:pt-14">
+            <div className="flex min-w-0 flex-col items-start gap-6">
+              <Link href="/books" className="inline-flex items-center gap-2 rounded-full bg-night-2 py-1.5 pl-1.5 pr-4 text-[13px] font-medium text-cream shadow-card transition hover:shadow-lift">
+                <span className="tag-new">New</span> Livestock, recycling and home-building guides <Icon name="chevron" size={15} className="text-fog" />
+              </Link>
+              <h1 className="font-display text-[40px] font-extrabold leading-[1.02] text-cream min-[400px]:text-[46px] sm:text-[60px] lg:text-[68px]">
+                Find the business you can start.<br />
+                <span className="text-gradient">Then build it right.</span>
+              </h1>
+              <p className="max-w-xl text-[17px] leading-relaxed text-cream-2 sm:text-[18px]">
+                {titles.length} ebooks and 500+ business ideas in Hindi and English — with the investment, licences, loans and 5-year numbers behind every idea.
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link href="/books" className="btn-primary h-14 w-full px-8 text-[16px] sm:w-auto">Browse all ebooks <Icon name="arrow" size={18} strokeWidth={2.2} /></Link>
+                {allAccess && <Link href="/book/all-access" className="btn-ghost h-14 w-full px-7 text-[16px] sm:w-auto">All Access · {passPrice}</Link>}
+              </div>
+              <ul className="grid gap-2.5 text-[14.5px] font-medium text-cream-2">
+                {["Project reports with Excel tools", "Real Indian numbers, not theory", "Read on any phone — no app needed"].map((x) => (
+                  <li key={x} className="flex items-center gap-2.5"><Icon name="check" size={17} strokeWidth={2.6} className="text-[#E8451A]" />{x}</li>
+                ))}
+              </ul>
+              <div className="w-full pt-1"><HeroSearch items={searchItems} /></div>
             </div>
-            <ul className="grid gap-2.5 text-[14.5px] font-medium text-cream-2">
-              {["Project reports with Excel tools", "Real Indian numbers, not theory", "Read on any phone — no app needed"].map((x) => (
-                <li key={x} className="flex items-center gap-2.5"><Icon name="check" size={17} strokeWidth={2.6} className="text-[#E8451A]" />{x}</li>
-              ))}
-            </ul>
-            <div className="w-full pt-1"><HeroSearch items={searchItems} /></div>
+  
+            {/* Right: floating books and fact cards */}
+            <div className="relative mx-auto h-[360px] w-full max-w-[540px] sm:h-[480px]" aria-hidden="true">
+              <div className="absolute inset-x-[8%] bottom-[6%] top-[14%] rounded-[36px] bg-gradient-to-br from-white to-night-4 shadow-card ring-1 ring-ink/[0.04]" />
+              {hero[1] && /* eslint-disable-next-line @next/next/no-img-element */ <img src={hero[1]} alt="" className="absolute bottom-[8%] left-[-2%] w-[40%] -rotate-6 drop-shadow-[0_24px_30px_rgba(15,15,17,0.28)]" />}
+              {hero[2] && /* eslint-disable-next-line @next/next/no-img-element */ <img src={hero[2]} alt="" className="absolute bottom-[10%] right-[-2%] w-[40%] rotate-6 drop-shadow-[0_24px_30px_rgba(15,15,17,0.28)]" />}
+              {hero[0] && /* eslint-disable-next-line @next/next/no-img-element */ <img src={hero[0]} alt="" className="absolute bottom-[12%] left-1/2 z-10 w-[52%] -translate-x-1/2 drop-shadow-[0_30px_40px_rgba(15,15,17,0.35)]" />}
+              <div className="absolute left-0 top-[4%] z-20 flex items-center gap-3 rounded-2xl bg-night-2 p-3 pr-5 shadow-lift sm:left-[-4%]">
+                <span className="icon-tile h-10 w-10"><Icon name="layers" size={19} strokeWidth={2} /></span>
+                <span><span className="block text-[13px] font-bold text-cream">Project report included</span><span className="block text-[11.5px] text-fog">5-year P&amp;L · loan &amp; DSCR</span></span>
+              </div>
+              <div className="absolute right-0 top-[18%] z-20 flex items-center gap-3 rounded-2xl bg-night-2 p-3 pr-5 shadow-lift sm:right-[-3%]">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-saffron-500 font-display text-[13px] font-bold text-white">35%</span>
+                <span><span className="block text-[13px] font-bold text-cream">Subsidy explained</span><span className="block text-[11.5px] text-fog">PMEGP, step by step</span></span>
+              </div>
+              <div className="absolute bottom-[1%] right-[6%] z-20 flex items-center gap-2 rounded-full bg-night-2 py-2 pl-2 pr-4 shadow-lift">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1FA855] text-white"><Icon name="globe" size={14} strokeWidth={2.2} /></span>
+                <span className="text-[12.5px] font-semibold text-cream">Hindi + English</span>
+              </div>
+            </div>
           </div>
-
-          {/* Right: floating books and fact cards */}
-          <div className="relative mx-auto h-[360px] w-full max-w-[540px] sm:h-[480px]" aria-hidden="true">
-            <div className="absolute inset-x-[8%] bottom-[6%] top-[14%] rounded-[36px] bg-gradient-to-br from-white to-night-4 shadow-card ring-1 ring-ink/[0.04]" />
-            {hero[1] && /* eslint-disable-next-line @next/next/no-img-element */ <img src={hero[1]} alt="" className="absolute bottom-[8%] left-[-2%] w-[40%] -rotate-6 drop-shadow-[0_24px_30px_rgba(15,15,17,0.28)]" />}
-            {hero[2] && /* eslint-disable-next-line @next/next/no-img-element */ <img src={hero[2]} alt="" className="absolute bottom-[10%] right-[-2%] w-[40%] rotate-6 drop-shadow-[0_24px_30px_rgba(15,15,17,0.28)]" />}
-            {hero[0] && /* eslint-disable-next-line @next/next/no-img-element */ <img src={hero[0]} alt="" className="absolute bottom-[12%] left-1/2 z-10 w-[52%] -translate-x-1/2 drop-shadow-[0_30px_40px_rgba(15,15,17,0.35)]" />}
-            <div className="absolute left-0 top-[4%] z-20 flex items-center gap-3 rounded-2xl bg-night-2 p-3 pr-5 shadow-lift sm:left-[-4%]">
-              <span className="icon-tile h-10 w-10"><Icon name="layers" size={19} strokeWidth={2} /></span>
-              <span><span className="block text-[13px] font-bold text-cream">Project report included</span><span className="block text-[11.5px] text-fog">5-year P&amp;L · loan &amp; DSCR</span></span>
-            </div>
-            <div className="absolute right-0 top-[18%] z-20 flex items-center gap-3 rounded-2xl bg-night-2 p-3 pr-5 shadow-lift sm:right-[-3%]">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-saffron-500 font-display text-[13px] font-bold text-white">35%</span>
-              <span><span className="block text-[13px] font-bold text-cream">Subsidy explained</span><span className="block text-[11.5px] text-fog">PMEGP, step by step</span></span>
-            </div>
-            <div className="absolute bottom-[1%] right-[6%] z-20 flex items-center gap-2 rounded-full bg-night-2 py-2 pl-2 pr-4 shadow-lift">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1FA855] text-white"><Icon name="globe" size={14} strokeWidth={2.2} /></span>
-              <span className="text-[12.5px] font-semibold text-cream">Hindi + English</span>
-            </div>
-          </div>
-        </div>
+          {house && <HouseSlide example={house} />}
+        </HeroSlides>
       </section>
 
       {/* Numbers */}

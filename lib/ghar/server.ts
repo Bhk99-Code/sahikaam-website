@@ -40,6 +40,16 @@ export function cleanAnswers(raw: any): Answers | null {
   return known && !Object.values(a).some((v) => typeof v === "number" && Number.isNaN(v)) && a.w * a.l >= 200 ? a : null;
 }
 
+/** The worked example on the home page's second slide, from today's rates. Null (no slide) while the rate files are not on the server. */
+export function houseExample(): { house: string; city: string; low: string; high: string } | null {
+  if (!gharReady()) return null;
+  try {
+    const Q = quoteFor(rules(), { city: "Chhindwara", w: 30, l: 50, floors: 2, beds: 3, cars: 1, balconies: 1, extra: 1, size: 1, wall: 1 });
+    const lakh = (v: number) => String(Math.round(v / 5e4) / 2);
+    return Q.ok ? { house: "30×50 plot · 3BHK · 2 floors", city: "Chhindwara", low: lakh(Q.low), high: lakh(Q.high) } : null;
+  } catch (e) { console.error("house example", e); return null; }
+}
+
 /** The finished report as one self-contained page (style and logo inside it). */
 export function reportPage(a: Answers, name: string, lang: "hi" | "en") {
   const logo = "data:image/svg+xml;base64," + Buffer.from(fs.readFileSync(path.join(process.cwd(), "public", "ghar", "logo.svg"))).toString("base64");

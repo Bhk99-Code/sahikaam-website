@@ -175,6 +175,9 @@ const keep = () => window.claude?.hot?.snapshot(() => ({A, L, step}));
 const boot = async d => {
   const get = async f => (await fetch(f)).json(); if (LIVE) { B = SAVE = await get('/api/ghar/estimate'); papers(B.docs); }
   else { [book, SAVE, REN, RCSS] = await Promise.all([get('rulebook.json'), get('savings.json'), get('report-en.json'), fetch('report.css').then(r => r.text())]); B = formData(book, SAVE); }
+  /* the home page sends the plot along: ?w=30&l=50 */
+  const from = new URLSearchParams(location.search), side = k => { const v = Math.round(+from.get(k) * 10) / 10; return v >= 10 && v <= 200 ? v : 0; };
+  if (side('w') && side('l')) A = {...A, w: side('w'), l: side('l')};
   if (d?.A) { A = {...A, ...d.A}; L = d.L; step = d.step; }
   draw(); show('form', false);
 };
