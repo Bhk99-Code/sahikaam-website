@@ -7,7 +7,7 @@ import { inr } from "@/lib/format";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Admin · Orders", robots: { index: false } };
 
-const date = (t: number | null) => (t ? new Date(Number(t)).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "—");
+const date = (t: number | null) => (t ? new Date(Number(t)).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "—");
 
 export default async function AdminOrders({ searchParams }: { searchParams: { status?: string; q?: string; from?: string; to?: string } }) {
   const status = searchParams.status === "paid" || searchParams.status === "created" ? searchParams.status : "";

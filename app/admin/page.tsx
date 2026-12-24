@@ -3,15 +3,16 @@ import type { Metadata } from "next";
 import { getStats, listOrders } from "@/lib/admin";
 import { findProduct } from "@/lib/data";
 import { inr as rupees } from "@/lib/format";
+import { leadCounts } from "@/lib/ghar/leads";
 import { rendererAvailable } from "@/lib/pageRender";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Admin · Overview", robots: { index: false } };
 
-const date = (t: number | null) => (t ? new Date(Number(t)).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—");
+const date = (t: number | null) => (t ? new Date(Number(t)).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—");
 
 export default async function AdminOverview() {
-  const [s, recent, secure] = await Promise.all([getStats(), listOrders("paid", 8), rendererAvailable()]);
+  const [s, recent, secure, house] = await Promise.all([getStats(), listOrders("paid", 8), rendererAvailable(), leadCounts()]);
   const cards: [string, string, string][] = [
     ["Revenue (30 days)", rupees(s.revenue30d), `${s.paidOrders30d} orders`],
     ["Revenue (all time)", rupees(s.revenue), `${s.paidOrders} orders`],
@@ -31,6 +32,15 @@ export default async function AdminOverview() {
           </div>
         ))}
       </div>
+
+      <Link href="/admin/house-leads" className="card mt-3 flex items-center justify-between gap-3 p-5">
+        <span className="min-w-0">
+          <span className="block text-[12px] font-semibold uppercase tracking-wide text-fog">House calculator</span>
+          <span className="mt-1 block text-[16px] font-bold text-cream">Today: {house.filledToday} filled, {house.boughtToday} bought</span>
+          <span className="block text-[13px] text-fog">Last 7 days: {house.filled7} filled, {house.bought7} bought</span>
+        </span>
+        <span className="shrink-0 text-[14px] font-semibold text-saffron-500">See names →</span>
+      </Link>
 
       <p className={`mt-4 rounded-2xl p-3 text-[14px] ${secure ? "bg-mint/10 text-cream" : "bg-rosy/10 text-rosy"}`}>
         <b>Secure reader: {secure ? "ON" : "OFF"}</b> — {secure ? "buyers get watermarked page images; the PDF never leaves the server." : "this server could not start the page renderer, so books open in the old PDF mode. Tell your developer."}

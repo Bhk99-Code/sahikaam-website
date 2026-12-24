@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 
 const NAV: [string, string, string][] = [
   ["/admin", "Overview", "home"],
+  ["/admin/house-leads", "Calculator", "hammer"],
   ["/admin/users", "Users", "user"],
   ["/admin/orders", "Orders", "card"],
   ["/admin/books", "Products", "book"],
