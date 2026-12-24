@@ -70,7 +70,7 @@ function draw(){
   seg('wall', T.walls.map((s, i) => [i, t(s)]));
   $('g-extras').innerHTML = T.ex.map(([k, w]) => `<label><input type="checkbox" name="x" id="x-${k}" value="${k}"${picked(k) ? ' checked' : ''}><span>${t(w)}</span></label>`).join('');
   $('g-mod').innerHTML = T.mods.map((w, i) => `<label><input type="radio" name="mod" id="mod-${i}" value="${i}"${A.extras.includes('modUp') === !!i ? ' checked' : ''}><span>${t(w)}</span></label>`).join('');
-  $('docs').innerHTML = T.docs.map(d => `<button type="button" class="btn" disabled><span>${t(d)}</span><span>PDF</span></button>`).join('');
+  $('docs').innerHTML = T.docs.map(d => `<button type="button" class="btn" disabled><span>${t(d)}</span><span>PDF</span></button>`).join('') + `<p class="s" id="docn"${LIVE && !(B.docs || []).some(Boolean) ? ' hidden' : ''}>${t(T.docn)}</p>`;
   $('f1t').textContent = t(T.f1t); $('f2t').textContent = t(T.f2t);
   sheet(); slabs(); steps(); answer(); live();
 }
