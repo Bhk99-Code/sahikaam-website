@@ -3,7 +3,7 @@ import { Children, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 
 /**
- * Home page top: the ebooks hero and the house calculator side by side. Moves on by itself every 8 s until the visitor touches it
+ * Home page top: the house calculator first, the ebooks hero second. Moves on by itself every 8 s until the visitor touches it
  * or scrolls down. Two named buttons on top show at once that there are two slides; computers also get arrows and dots below.
  */
 export function HeroSlides({ labels, children }: { labels: string[]; children: React.ReactNode }) {
@@ -43,7 +43,7 @@ export function HeroSlides({ labels, children }: { labels: string[]; children: R
           <div key={k} role="group" aria-roledescription="slide" aria-label={`${k + 1} of ${n}: ${labels[k]}`} aria-hidden={k !== i} className="w-full shrink-0" {...(k === i ? {} : ({ inert: "" } as object))}>{s}</div>
         ))}
       </div>
-      {/* not positioned on purpose, so the search results of slide 1 open over it */}
+      {/* not positioned on purpose, so the search results of the ebooks slide open over it */}
       <div className="container-x hidden items-center justify-center gap-3 pb-12 lg:flex">
         <button type="button" aria-label="Previous slide" onClick={() => go(i - 1)} className={arrow}><Icon name="back" size={18} /></button>
         {labels.slice(0, n).map((l, k) => (
