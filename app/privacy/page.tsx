@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Policy } from "@/components/Policy";
-import { BUSINESS } from "@/lib/business";
 import { SUPPORT_EMAIL } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Privacy Policy" };
@@ -8,27 +7,36 @@ export const metadata: Metadata = { title: "Privacy Policy" };
 export default function Privacy() {
   return (
     <Policy title="Privacy Policy">
-      <p className="text-[13px] text-fog">Last updated: {BUSINESS.updated}</p>
+      <p className="text-[13px] text-fog">Last updated: 24 December 2026</p>
       <h2>What we collect</h2>
       <ul>
         <li><b>Account:</b> your email address, used to sign you in.</li>
         <li><b>Orders:</b> what you bought, the amount, the date and the Razorpay payment/order ID.</li>
         <li><b>Reading:</b> the page you reached, so the book reopens where you left off.</li>
-        <li><b>House cost estimate:</b> the mobile number and the house details you enter, and your name if you buy the report. We may contact you on that number about your estimate and report. If you tap “Use my location” there, your phone works out the nearest city itself; your location is not sent to us or kept.</li>
+        <li><b>House cost estimate:</b> the mobile number and the house details you enter, and your name if you buy the report. We may call or message you on that number about your estimate and report. If you tap “Use my location” there, your phone works out the nearest city itself; your location is not sent to us or kept.</li>
+        <li><b>How the site is used:</b> the pages you open and what you do on them, through the tools named under “Cookies and tracking”.</li>
       </ul>
       <p>Card, UPI and bank details are collected by Razorpay and never reach our servers.</p>
       <h2>How we use it</h2>
       <ul>
         <li>To give you access to what you bought.</li>
         <li>To send messages about your sign-in, orders, payments and support requests.</li>
+        <li>To work out your house cost estimate and contact you about it.</li>
+        <li>To see whether our ads work, show them to people who may be interested, and make the site easier to use.</li>
         <li>To prevent piracy (only signed-in buyers can open a book).</li>
       </ul>
       <h2>Who we share it with</h2>
-      <p>Only the providers that run the service: Razorpay (payments) and Hostinger (website hosting, database and email). We never sell your data.</p>
+      <p>The providers that run the service: Razorpay (payments) and Hostinger (website hosting, database and email). Meta (Facebook and Instagram) and Microsoft receive the usage data described under “Cookies and tracking”. We never sell your data.</p>
       <h2>Your rights</h2>
       <p>To see, correct or delete your data, write to {SUPPORT_EMAIL}.</p>
-      <h2>Cookies</h2>
-      <p>We use only the essential cookie that keeps you signed in.</p>
+      <h2>Cookies and tracking</h2>
+      <ul>
+        <li><b>Sign-in cookie:</b> keeps you signed in.</li>
+        <li><b>Meta Pixel:</b> tells Meta which pages you open and when you ask for a house estimate, start a payment or buy. Meta uses its own cookies for this and may link it to your Facebook or Instagram account. We use it to measure our ads and to choose who sees them.</li>
+        <li><b>Microsoft Clarity:</b> records clicks, taps and scrolling on our pages, so that we can see where people get stuck.</li>
+        <li><b>Saved on your phone or computer:</b> the link to a house report you bought, so that you can open it again. It stays in your browser.</li>
+      </ul>
+      <p>You can block or delete cookies in your browser settings, and change the ads you see in your Facebook or Instagram ad settings. The site still works without the Meta and Microsoft cookies.</p>
     </Policy>
   );
 }

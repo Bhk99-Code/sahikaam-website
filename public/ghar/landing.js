@@ -148,7 +148,7 @@ function house(f){
 
 const fail = (id, w) => { $(id).textContent = w ? t(w) : ''; $(id).hidden = !w; return !w; };
 const phone = v => { let d = v.replace(/\D/g, ''); if (d.length === 12 && d.startsWith('91')) d = d.slice(2); if (d.length === 11 && d[0] === '0') d = d.slice(1); return /^[6-9]\d{9}$/.test(d) ? d : null; };
-const track = (n, p) => { if (window.fbq) window.fbq('track', n, p); };   // same Meta pixel as the rest of the site
+const track = (n, p, id) => { if (window.fbq) window.fbq('track', n, p, id ? {eventID: id} : undefined); };   // same Meta pixel as the rest of the site
 
 $('form').addEventListener('input', e => {
   const {id, name, value} = e.target;
@@ -189,7 +189,7 @@ const post = async (u, b) => { const r = await fetch(u, {method: 'POST', headers
 async function pay(){
   const name = $('nm').value.trim(), o = await (window.GHAR_EXT?.order ?? (b => post('/api/ghar/order', b)))({lead: Q.lead, name, lang: L});
   /* kept before the payment window opens: a UPI app can reload this page, and then the report is still found */
-  remember({id: o.id, t: o.token, name}); const mine = {orderId: o.id, token: o.token}, ok = r => { order = r; track('Purchase', {content_name: 'ghar-kharch-report', value: o.amount, currency: 'INR'}); finish(); };
+  remember({id: o.id, t: o.token, name, v: o.amount}); const mine = {orderId: o.id, token: o.token}, ok = r => { order = r; sold(o.id, o.amount); finish(); };
   await new Promise((done, stop) => {
     const z = new Razorpay({key: LIVE.key, order_id: o.orderId, amount: o.amount * 100, currency: 'INR', name: 'SahiKaam', description: 'Ghar kharch report', prefill: {contact: '+91' + phone($('mob').value)}, theme: {color: '#d63c06'},
       handler: async r => { try { await post('/api/checkout/verify-guest', r); ok(mine); } catch (e) { if (await isPaid(o.id, o.token)) ok(mine); else fail('err3', T.e_paid); } done(); }, modal: {ondismiss: async () => { if (await isPaid(o.id, o.token)) ok(mine); done(); }}});
@@ -216,10 +216,12 @@ function openSample(q, name, city){
 const kept = () => { try { return JSON.parse(localStorage.getItem('ghar') || '[]'); } catch (e) { return []; } };
 const remember = r => { try { localStorage.setItem('ghar', JSON.stringify([r, ...kept().filter(k => !r.id || k.id !== r.id)].slice(0, 5))); } catch (e) { /* storage is off: the link on WhatsApp still works */ } };
 const isPaid = async (id, t) => { try { return (await (await fetch(`/api/ghar/order?id=${id}&t=${t}`)).json()).paid === true; } catch (e) { return false; } };
+/* the sale is told to the pixel once per order, also when a UPI app reloaded the page and it is found only on the next visit */
+const sold = (id, value) => { const l = kept(), r = l.find(k => k.id === id); if (r?.told) return; track('Purchase', {content_name: 'ghar-kharch-report', value, currency: 'INR'}, id); if (r) { r.told = 1; try { localStorage.setItem('ghar', JSON.stringify(l)); } catch (e) { /* storage is off */ } } };
 let bought = [];
 const mineBox = () => { $('mine').hidden = !bought.length; $('mine').innerHTML = `<b>${t(T.mine)}</b>` + bought.map((r, i) => `<button type="button" class="link" data-m="${i}">${esc(t(T.mineb(r.name)))}</button>`).join(''); };
 $('mine').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; const r = bought[b.dataset.m]; if (LIVE) location.href = link({orderId: r.id, token: r.t}); else openSample(quoteFor(book, r.A), r.name, cityLabel(r.A.city, L)); };
-const findBought = async () => { const l = kept(), on = LIVE ? await Promise.all(l.map(r => isPaid(r.id, r.t))) : l.map(r => !!r.A); bought = l.filter((r, i) => on[i]); mineBox(); };
+const findBought = async () => { const l = kept(), on = LIVE ? await Promise.all(l.map(r => isPaid(r.id, r.t))) : l.map(r => !!r.A); bought = l.filter((r, i) => on[i]); if (LIVE) bought.forEach(r => sold(r.id, r.v ?? 499)); mineBox(); };
 $('close').onclick = () => { $('rep').hidden = true; $('land').hidden = false; scrollTo(0, from); };
 $('lang').onclick = () => { L = L === 'hi' ? 'en' : 'hi'; draw(); mineBox(); if (!$('done').hidden) paid(); keep(); };
 

@@ -4,7 +4,7 @@ import { Icon } from "@/components/Icon";
 
 /**
  * Home page top: the ebooks hero and the house calculator side by side. Moves on by itself every 8 s until the visitor touches it
- * or scrolls down. Phones get two named buttons on top (the slides are taller than the screen), computers get arrows and dots below.
+ * or scrolls down. Two named buttons on top show at once that there are two slides; computers also get arrows and dots below.
  */
 export function HeroSlides({ labels, children }: { labels: string[]; children: React.ReactNode }) {
   const slides = Children.toArray(children), n = slides.length;
@@ -32,9 +32,9 @@ export function HeroSlides({ labels, children }: { labels: string[]; children: R
         const dx = b.clientX - a.x, dy = b.clientY - a.y;
         if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(Math.min(n - 1, Math.max(0, i + (dx < 0 ? 1 : -1))));
       }}>
-      <div className="container-x flex gap-2 pt-4 lg:hidden">
+      <div className="container-x flex gap-2 pt-4 lg:justify-center lg:pt-6">
         {labels.slice(0, n).map((l, k) => (
-          <button key={l} type="button" aria-current={k === i} onClick={() => go(k)} className={`h-11 flex-1 rounded-full text-[14px] font-semibold shadow-card transition ${k === i ? "bg-saffron-500 text-white" : "bg-night-2 text-cream-2"}`}>{l}</button>
+          <button key={l} type="button" aria-current={k === i} onClick={() => go(k)} className={`h-11 flex-1 rounded-full text-[14px] lg:max-w-[220px] font-semibold shadow-card transition ${k === i ? "bg-saffron-500 text-white" : "bg-night-2 text-cream-2"}`}>{l}</button>
         ))}
       </div>
       <div className="flex items-start transition-transform duration-700 ease-out motion-reduce:transition-none lg:items-center" style={{ transform: `translateX(-${i * 100}%)` }}>
