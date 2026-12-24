@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { getStats, listOrders } from "@/lib/admin";
-import { findProduct } from "@/lib/data";
+import { getStats, listOrders, orderTitle, productTitle, requireAdmin } from "@/lib/admin";
 import { inr as rupees } from "@/lib/format";
 import { leadCounts } from "@/lib/ghar/leads";
 import { rendererAvailable } from "@/lib/pageRender";
@@ -12,6 +11,7 @@ export const metadata: Metadata = { title: "Admin · Overview", robots: { index:
 const date = (t: number | null) => (t ? new Date(Number(t)).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—");
 
 export default async function AdminOverview() {
+  await requireAdmin();
   const [s, recent, secure, house] = await Promise.all([getStats(), listOrders("paid", 8), rendererAvailable(), leadCounts()]);
   const cards: [string, string, string][] = [
     ["Revenue (30 days)", rupees(s.revenue30d), `${s.paidOrders30d} orders`],
@@ -57,7 +57,7 @@ export default async function AdminOverview() {
           <ul className="mt-3 divide-y divide-ink/[0.07] text-[14px]">
             {recent.map((o) => (
               <li key={o.id} className="flex items-center justify-between gap-3 py-2.5">
-                <div className="min-w-0"><p className="truncate font-semibold text-cream">{findProduct(o.product_slug)?.title ?? o.product_slug}</p><p className="truncate text-[12px] text-fog">{o.email ?? o.phone ?? "—"} · {date(o.paid_at)}</p></div>
+                <div className="min-w-0"><p className="truncate font-semibold text-cream"><Link href={`/admin/orders/${o.id}`} className="hover:underline">{orderTitle(o)}</Link></p><p className="truncate text-[12px] text-fog">{o.email ?? o.phone ?? "—"} · {date(o.paid_at)}</p></div>
                 <b className="shrink-0 text-cream">{rupees(o.amount)}</b>
               </li>
             ))}
@@ -65,11 +65,11 @@ export default async function AdminOverview() {
           </ul>
         </section>
         <section className="card p-5">
-          <h2 className="font-display text-[18px] font-bold text-cream">Top books by revenue</h2>
+          <h2 className="font-display text-[18px] font-bold text-cream">Top products by revenue</h2>
           <ul className="mt-3 divide-y divide-ink/[0.07] text-[14px]">
             {s.top.map((t) => (
               <li key={t.product_slug} className="flex items-center justify-between gap-3 py-2.5">
-                <p className="min-w-0 truncate font-semibold text-cream">{findProduct(t.product_slug)?.title ?? t.product_slug}</p>
+                <p className="min-w-0 truncate font-semibold text-cream">{productTitle(t.product_slug)}</p>
                 <span className="shrink-0 text-fog">{t.n} sold · <b className="text-cream">{rupees(t.s)}</b></span>
               </li>
             ))}

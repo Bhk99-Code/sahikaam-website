@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getAdmin, listAllUsers, searchUsers } from "@/lib/admin";
+import { listAllUsers, orderTitle, requireAdmin, searchUsers } from "@/lib/admin";
 import { findProduct } from "@/lib/data";
 import { inr as rupees } from "@/lib/format";
 
@@ -12,6 +12,7 @@ const expiry = (t: number | null) => (t ? "until " + date(t) : "lifetime");
 /** Owner-only page: an "all buyers" overview (who paid what, when, active/inactive), plus search
  *  for a specific account to fix (recovery). */
 export default async function AdminUsersPage({ searchParams }: { searchParams: { q?: string; ok?: string; err?: string } }) {
+  await requireAdmin();
   const q = searchParams.q ?? "";
   const users = q ? await searchUsers(q) : [];
   const overview = q ? [] : await listAllUsers();
@@ -95,7 +96,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: {
               <b>Library:</b> {u.purchases.length ? u.purchases.map((p) => `${findProduct(p.product_slug)?.title ?? p.product_slug} (${expiry(p.expires_at)})`).join(" · ") : "empty"}
             </div>
             <div className="mt-2 text-[13px] text-fog">
-              <b>Orders:</b> {u.orders.length ? u.orders.map((o) => `${o.product_slug} ${rupees(o.amount)} ${o.status}${o.razorpay_payment_id ? " " + o.razorpay_payment_id : ""} (${date(o.created_at)})`).join(" · ") : "none"}
+              <b>Orders:</b> {u.orders.length ? u.orders.map((o) => `${orderTitle(o)} ${rupees(o.amount)} ${o.status}${o.razorpay_payment_id ? " " + o.razorpay_payment_id : ""} (${date(o.created_at)})`).join(" · ") : "none"}
             </div>
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               {action(u.id, "email", "Set email", "new email (empty = remove)")}

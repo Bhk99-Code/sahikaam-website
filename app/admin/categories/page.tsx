@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import fs from "fs";
+import { requireAdmin } from "@/lib/admin";
 import { getCategories } from "@/lib/categories";
 import { productsReadPath } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Admin · Categories", robots: { index: false } };
 
-export default function AdminCategories({ searchParams }: { searchParams: { ok?: string; err?: string } }) {
+export default async function AdminCategories({ searchParams }: { searchParams: { ok?: string; err?: string } }) {
+  await requireAdmin();
   const cats = getCategories();
   const products: { category?: string; type?: string }[] = JSON.parse(fs.readFileSync(productsReadPath(), "utf8")).products;
   const count = (key: string) => products.filter((p) => p.type === "ebook" && p.category === key).length;

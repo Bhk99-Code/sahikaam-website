@@ -14,6 +14,7 @@ export async function POST(req: Request) {
   let msg = "";
   if (!found) { key = "err"; msg = "Order not found."; }
   else if (action === "note") msg = (await saveOrderNote(id, String(f.get("note") ?? ""))).msg;
+  else if (action === "resend" && !found.order.email) { key = "err"; msg = "This buyer has no email, so nothing was sent."; }
   else if (action === "resend" && found.order.status === "paid") {
     try { await sendAccessMessage(found.order.user_id); msg = "Access link sent to the buyer."; }
     catch (e) { key = "err"; msg = "Could not send — check email settings."; console.error("resend access", e); }

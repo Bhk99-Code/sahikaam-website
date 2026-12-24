@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { getAdmin } from "@/lib/admin";
+import { requireAdmin } from "@/lib/admin";
 import { Icon } from "@/components/Icon";
 import { Logo } from "@/components/Logo";
 
@@ -9,6 +8,7 @@ export const dynamic = "force-dynamic";
 const NAV: [string, string, string][] = [
   ["/admin", "Overview", "home"],
   ["/admin/house-leads", "Calculator", "hammer"],
+  ["/admin/house-leads?show=bought", "Reports", "download"],
   ["/admin/users", "Users", "user"],
   ["/admin/orders", "Orders", "card"],
   ["/admin/books", "Products", "book"],
@@ -18,8 +18,7 @@ const NAV: [string, string, string][] = [
 
 /** The owner's control panel: its own shell (the shop header/footer are dropped for /admin in app/layout.tsx). */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const admin = await getAdmin();
-  if (!admin) notFound();
+  const admin = await requireAdmin();
   return (
     <div className="min-h-screen bg-[#F4F4F1] md:flex">
       <aside className="border-b border-ink/[0.08] bg-white md:sticky md:top-0 md:h-screen md:w-60 md:shrink-0 md:border-b-0 md:border-r">

@@ -5,7 +5,7 @@ import { cityLabel } from "../../public/ghar/cities.js";
 /** Everyone who left a number on the house calculator, for the owner's admin pages. Call only after getAdmin(). */
 export type HouseLead = {
   id: string; order_id: string | null; name: string | null; mobile: string; city: string; plot: string; floors: string; beds: string;
-  extras: number; low: number; high: number; created_at: number; paid: number | null; books: boolean;
+  extras: number; total: string | null; area: string | null; kept: boolean; low: number; high: number; created_at: number; paid: number | null; books: boolean;
 };
 export type LeadFilter = "all" | "bought" | "not";
 
@@ -31,20 +31,33 @@ export async function leadCounts() {
   return { filledToday, boughtToday, filled7, bought7, filledAll, boughtAll };
 }
 
+/** The house total and the area as printed on the kept report's first page. */
+function printed(html: string | null) {
+  const m = html?.match(/<div class="big">([^<]+)<\/div><p>([\d,]+ sqft)/);
+  return { total: m?.[1] ?? null, area: m?.[2] ?? null, kept: Boolean(html) };
+}
+
+const COLS = "l.id, l.order_id, l.name, l.mobile, l.answers, l.low, l.high, l.created_at, o.status, o.amount, o.addon_slug, CASE WHEN o.status = 'paid' THEN l.report_html END AS report_html";
+
+function toLead(r: any): HouseLead {
+  let a: any = {};
+  try { a = JSON.parse(r.answers) ?? {}; } catch { /* an unreadable row still shows its number */ }
+  const paid = r.status === "paid";
+  return {
+    id: r.id, order_id: r.order_id, name: r.name, mobile: r.mobile, city: a.city ? cityLabel(a.city, "en") : "City not known",
+    plot: a.w && a.l ? `${a.w}×${a.l} ft` : "", floors: a.floors > 1 ? `G+${a.floors - 1}` : a.floors === 1 ? "G" : "Floors not chosen",
+    beds: a.beds ? `${a.beds} bedroom${a.beds > 1 ? "s" : ""}` : "", extras: Array.isArray(a.extras) ? a.extras.length : 0, ...printed(r.report_html),
+    low: Number(r.low), high: Number(r.high), created_at: Number(r.created_at), paid: paid ? Number(r.amount) : null, books: paid && Boolean(r.addon_slug),
+  };
+}
+
 export async function listLeads(filter: LeadFilter, limit = 200): Promise<HouseLead[]> {
   const where = filter === "bought" ? PAID : filter === "not" ? OPEN : `(${PAID} OR (${OPEN}))`;
-  const rows = await all<any>(
-    `SELECT l.id, l.order_id, l.name, l.mobile, l.answers, l.low, l.high, l.created_at, o.status, o.amount, o.addon_slug
-     FROM house_leads l LEFT JOIN orders o ON o.id = l.order_id WHERE ${where} ORDER BY l.created_at DESC LIMIT ?`, [limit]);
-  return rows.map((r) => {
-    let a: any = {};
-    try { a = JSON.parse(r.answers) ?? {}; } catch { /* an unreadable row still shows its number */ }
-    const paid = r.status === "paid";
-    return {
-      id: r.id, order_id: r.order_id, name: r.name, mobile: r.mobile, city: a.city ? cityLabel(a.city, "en") : "City not known",
-      plot: a.w && a.l ? `${a.w}×${a.l} ft` : "", floors: a.floors > 1 ? `G+${a.floors - 1}` : a.floors === 1 ? "G" : "Floors not chosen",
-      beds: a.beds ? `${a.beds} bedroom${a.beds > 1 ? "s" : ""}` : "", extras: Array.isArray(a.extras) ? a.extras.length : 0,
-      low: Number(r.low), high: Number(r.high), created_at: Number(r.created_at), paid: paid ? Number(r.amount) : null, books: paid && Boolean(r.addon_slug),
-    };
-  });
+  return (await all<any>(`SELECT ${COLS} FROM house_leads l LEFT JOIN orders o ON o.id = l.order_id WHERE ${where} ORDER BY l.created_at DESC LIMIT ?`, [limit])).map(toLead);
+}
+
+/** The estimate and report behind one order, for the admin order page. */
+export async function reportOf(orderId: string): Promise<HouseLead | null> {
+  const r = await one<any>(`SELECT ${COLS} FROM house_leads l JOIN orders o ON o.id = l.order_id WHERE l.order_id = ?`, [orderId]);
+  return r ? toLead(r) : null;
 }

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { getAdmin } from "@/lib/admin";
+import { requireAdmin } from "@/lib/admin";
 import { inr as rupees } from "@/lib/format";
 import { leadCounts, listLeads, type LeadFilter } from "@/lib/ghar/leads";
 
@@ -15,15 +14,14 @@ const lakh = (v: number) => (v / 1e5).toFixed(1).replace(/\.0$/, "");
 
 /** Owner only: who filled the house calculator, their estimate, and whether they bought the report. Made for a phone first. */
 export default async function HouseLeadsPage({ searchParams }: { searchParams: { show?: string } }) {
-  // The layout checks too, but a page can be asked for without its layout, and this one holds people's numbers.
-  if (!(await getAdmin())) notFound();
+  await requireAdmin();
   const show: LeadFilter = searchParams.show === "bought" || searchParams.show === "not" ? searchParams.show : "all";
   const [c, leads] = await Promise.all([leadCounts(), listLeads(show, LIMIT)]);
   const cards: [string, number, number][] = [["Today", c.filledToday, c.boughtToday], ["Last 7 days", c.filled7, c.bought7], ["All time", c.filledAll, c.boughtAll]];
   return (
     <div>
-      <h1 className="font-display text-[26px] font-extrabold text-cream sm:text-[30px]">House calculator</h1>
-      <p className="mt-1 text-[14px] text-fog">People who filled the calculator and left a number, newest first.</p>
+      <h1 className="font-display text-[26px] font-extrabold text-cream sm:text-[30px]">{show === "bought" ? "Reports given" : "House calculator"}</h1>
+      <p className="mt-1 text-[14px] text-fog">{show === "bought" ? "Every report sold, who got it, and the PDF they got." : "People who filled the calculator and left a number, newest first."}</p>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
         {cards.map(([label, filled, bought]) => (
@@ -55,17 +53,21 @@ export default async function HouseLeadsPage({ searchParams }: { searchParams: {
             </div>
             <a href={`tel:+91${l.mobile.replace(/\D/g, "").slice(-10)}`} className="inline-flex min-h-[44px] items-center text-[17px] font-semibold text-saffron-500">{l.mobile}</a>
             <p className="text-[14px] text-cream-2">{[l.city, l.plot, l.floors, l.beds].filter(Boolean).join(" · ")}</p>
-            <p className="mt-1 text-[15px] font-semibold text-cream">₹{lakh(l.low)} to {lakh(l.high)} lakh</p>
+            <p className="mt-1 text-[15px] font-semibold text-cream">{l.total ? <>Total in the report: {l.total}{l.area && <span className="font-normal text-fog"> · {l.area}</span>}</> : <>₹{lakh(l.low)} to {lakh(l.high)} lakh</>}</p>
             <p className="mt-1 text-[13px] text-fog">
               {when(l.created_at)}{l.extras ? ` · ${l.extras} extra${l.extras > 1 ? "s" : ""} picked` : ""}{l.books ? " · with the 7 books" : ""}
               {l.paid != null && l.order_id && <> · <Link href={`/admin/orders/${l.order_id}`} className="font-semibold text-saffron-500">Order</Link></>}
             </p>
+            {l.paid != null && l.order_id && (l.kept
+              ? <a href={`/api/admin/reports/${l.order_id}`} target="_blank" className="btn-primary mt-3 h-12 w-full text-[14px]">Open report PDF</a>
+              : <p className="mt-2 text-[13px] text-fog">The report was not kept for this order.</p>)}
           </li>
         ))}
       </ul>
       {leads.length === 0 && <p className="mt-4 text-[14px] text-fog">Nobody here yet.</p>}
       {leads.length === LIMIT && <p className="mt-4 text-[14px] text-fog">Showing the newest {LIMIT}. The Excel file has the rest.</p>}
 
+      {show === "bought" && leads.length > 0 && <p className="mt-4 text-[13px] text-fog">Each PDF is made from the report saved at the time of sale, the same way as the customer&apos;s own download, so its rates and totals do not change.</p>}
       <a href="/api/admin/ghar-leads" className="btn-ghost mt-6 h-12 w-full text-[15px] sm:w-auto sm:px-6">Download for Excel</a>
     </div>
   );

@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { getOrder } from "@/lib/admin";
+import { getOrder, orderTitle, productTitle, requireAdmin } from "@/lib/admin";
 import { findProduct } from "@/lib/data";
+import { reportOf } from "@/lib/ghar/leads";
+import { GHAR_PRICE, GHAR_SLUG } from "@/lib/ghar/server";
 import { inr } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -14,11 +16,14 @@ const Row = ({ k, children }: { k: string; children: React.ReactNode }) => (
 );
 
 export default async function AdminOrderPage({ params, searchParams }: { params: { id: string }; searchParams: { ok?: string; err?: string } }) {
+  await requireAdmin();
   const found = await getOrder(params.id);
   if (!found) notFound();
   const { order: o, access } = found;
   const product = findProduct(o.product_slug);
-  const base = product?.price ?? o.amount;
+  const isReport = o.product_slug === GHAR_SLUG;
+  const report = isReport ? await reportOf(o.id) : null;
+  const base = isReport ? GHAR_PRICE + (o.addon_slug ? findProduct(o.addon_slug)?.price ?? 0 : 0) : product?.price ?? o.amount;
   const discount = Math.max(0, base - o.amount);
   const paid = o.status === "paid";
   const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
@@ -48,8 +53,8 @@ export default async function AdminOrderPage({ params, searchParams }: { params:
         <section className="card p-5">
           <h2 className="font-display text-[18px] font-bold text-cream">Payment</h2>
           <div className="mt-2 divide-y divide-ink/[0.07]">
-            <Row k="Book">{product ? <Link href={`/admin/books/${product.slug}`} className="hover:underline">{product.title}</Link> : o.product_slug}{o.addon_slug && ` + ${findProduct(o.addon_slug)?.title ?? o.addon_slug}`}</Row>
-            <Row k="Book price">{inr(base)}</Row>
+            <Row k="Product">{product ? <Link href={`/admin/books/${product.slug}`} className="hover:underline">{product.title}</Link> : orderTitle(o)}</Row>
+            <Row k="Price today">{inr(base)}</Row>
             <Row k={`Discount${o.coupon_code ? ` (${o.coupon_code})` : ""}`}>{discount ? `− ${inr(discount)}` : "—"}</Row>
             <Row k="Total charged"><b>{inr(o.amount)}</b></Row>
             <Row k="Razorpay payment">{o.razorpay_payment_id ?? "—"}</Row>
@@ -59,19 +64,34 @@ export default async function AdminOrderPage({ params, searchParams }: { params:
           </div>
         </section>
 
-        <section className="card p-5">
-          <h2 className="font-display text-[18px] font-bold text-cream">Access</h2>
+        {isReport && (
+          <section className="card p-5">
+            <h2 className="font-display text-[18px] font-bold text-cream">House cost report</h2>
+            {report ? (
+              <div className="mt-2 divide-y divide-ink/[0.07]">
+                <Row k="Name on report">{report.name || "—"}</Row>
+                <Row k="House">{[report.city, report.plot, report.floors, report.beds].filter(Boolean).join(" · ")}</Row>
+                {report.total && <Row k="Total in the report">{report.total}{report.area && ` · ${report.area}`}</Row>}
+              </div>
+            ) : <p className="mt-2 text-[14px] text-fog">No house details are kept for this order.</p>}
+            {paid && report?.kept ? <a href={`/api/admin/reports/${o.id}`} target="_blank" className="btn-primary mt-3 h-12 w-full text-[14px]">Open report PDF</a>
+              : <p className="mt-3 text-[13px] text-fog">{paid ? "The report was not kept for this order." : "Not paid, so no report was given."}</p>}
+          </section>
+        )}
+
+        {(!isReport || o.addon_slug) && <section className="card p-5">
+          <h2 className="font-display text-[18px] font-bold text-cream">Access{isReport && o.addon_slug ? ` to ${productTitle(o.addon_slug)}` : ""}</h2>
           {access ? (
             <p className="mt-2 text-[14px] text-cream-2">In the buyer&apos;s library since {when(access.created_at)} · {access.expires_at ? `until ${when(access.expires_at)}` : "lifetime"}.</p>
           ) : <p className="mt-2 text-[14px] text-fog">This buyer does not have the book in their library.</p>}
           {paid && (
             <form action="/api/admin/orders" method="post" className="mt-3">
               {hidden("action", "resend")}{hidden("id", o.id)}
-              <button className="btn-primary h-10 px-4 text-[13px]">Resend access link</button>
-              <p className="mt-2 text-[12px] text-fog">Emails (or sends a code to) the buyer so they can open the library again.</p>
+              <button disabled={!o.email} className="btn-primary h-10 px-4 text-[13px] disabled:opacity-60">Resend access link</button>
+              <p className="mt-2 text-[12px] text-fog">{o.email ? "Emails the buyer a link that opens their library again." : "This buyer has no email, so a link cannot be sent. Add one from the customer account first."}</p>
             </form>
           )}
-        </section>
+        </section>}
 
         <section className="card p-5">
           <h2 className="font-display text-[18px] font-bold text-cream">Internal note</h2>

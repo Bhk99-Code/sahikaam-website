@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getBookRaw } from "@/lib/adminBooks";
+import { requireAdmin } from "@/lib/admin";
 import { editorOptions } from "../editorData";
 import { ProductEditor, type EditorProduct } from "../ProductEditor";
 
@@ -11,6 +12,7 @@ const pairs = (a: any): { title: string; text: string }[] => (Array.isArray(a) ?
 const s = (v: unknown) => (v == null ? "" : String(v));
 
 export default async function EditProductPage({ params, searchParams }: { params: { slug: string }; searchParams: { saved?: string; ok?: string; err?: string } }) {
+  await requireAdmin();
   const p = getBookRaw(params.slug);
   if (!p) notFound();
   const ed = (lang: "hi" | "en") => {

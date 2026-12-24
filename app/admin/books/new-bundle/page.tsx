@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requireAdmin } from "@/lib/admin";
 import { editorOptions } from "../editorData";
 import { ProductEditor, type EditorProduct } from "../ProductEditor";
 
@@ -12,7 +13,8 @@ const empty: EditorProduct = {
   bundleItems: [], includeAll: false, accessDays: "", noCoupon: false,
 };
 
-export default function NewBundlePage() {
+export default async function NewBundlePage() {
+  await requireAdmin();
   const { books, categories } = editorOptions();
   return (
     <div>

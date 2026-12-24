@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { all } from "@/lib/db";
+import { orderTitle, requireAdmin } from "@/lib/admin";
 import { readCouponFile } from "@/lib/adminCoupons";
 import { findProduct, getProducts } from "@/lib/data";
 import { inr as rupees } from "@/lib/format";
@@ -11,6 +12,7 @@ export const metadata: Metadata = { title: "Admin · Coupons", robots: { index: 
 const day = (s?: string | null) => (s ? new Date(s).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "no expiry");
 
 export default async function AdminCoupons({ searchParams }: { searchParams: { ok?: string; err?: string } }) {
+  await requireAdmin();
   const coupons = readCouponFile().coupons;
   const books = await getProducts();
   const uses = await all<{ id: string; coupon_code: string; product_slug: string; amount: number; paid_at: number | null; email: string | null; phone: string | null; name: string | null }>(
@@ -47,7 +49,7 @@ export default async function AdminCoupons({ searchParams }: { searchParams: { o
           <select name="kind" className="field h-11" defaultValue="percent"><option value="percent">% off</option><option value="flat">₹ off</option></select>
           <input name="value" type="number" min="1" required placeholder="Amount *" className="field h-11" />
         </div>
-        <select name="product" className="field h-11" defaultValue=""><option value="">All books</option>{books.filter((b) => b.type === "ebook").map((b) => <option key={b.slug} value={b.slug}>{b.title}</option>)}</select>
+        <select name="product" className="field h-11" defaultValue=""><option value="">All books and bundles</option>{books.filter((b) => !b.no_coupon).map((b) => <option key={b.slug} value={b.slug}>{b.title}</option>)}</select>
         <input name="max_uses" type="number" min="1" placeholder="Max uses (empty = unlimited)" className="field h-11" />
         <label className="text-[13px] text-fog">Last day<input name="expires" type="date" className="field mt-1 block h-11 w-full" /></label>
         <label className="flex items-center gap-2 pt-5 text-[14px] text-cream"><input type="checkbox" name="featured" /> Show in the site&apos;s offer bar</label>
@@ -74,7 +76,7 @@ export default async function AdminCoupons({ searchParams }: { searchParams: { o
                   <summary className="cursor-pointer font-semibold text-saffron-400">Who used it ({byCode[c.code.toUpperCase()].length})</summary>
                   <ul className="mt-2 divide-y divide-ink/[0.07]">
                     {byCode[c.code.toUpperCase()].map((u) => (
-                      <li key={u.id} className="flex flex-wrap justify-between gap-2 py-1.5"><Link href={`/admin/orders/${u.id}`} className="hover:underline">{u.name || u.email || u.phone} · {findProduct(u.product_slug)?.title ?? u.product_slug}</Link><span className="text-fog">paid {rupees(u.amount)} · saved {rupees(discountOf(u))}</span></li>
+                      <li key={u.id} className="flex flex-wrap justify-between gap-2 py-1.5"><Link href={`/admin/orders/${u.id}`} className="hover:underline">{u.name || u.email || u.phone} · {orderTitle(u)}</Link><span className="text-fog">paid {rupees(u.amount)} · saved {rupees(discountOf(u))}</span></li>
                     ))}
                   </ul>
                 </details>

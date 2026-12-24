@@ -1,5 +1,8 @@
 import "server-only";
+import { notFound, redirect } from "next/navigation";
 import { all, one, run } from "./db";
+import { findProduct } from "./data";
+import { GHAR_PRICE, GHAR_SLUG } from "./ghar/server";
 import { getUser, normalizeEmail, normalizePhone, type User } from "./auth";
 import { ADMIN_EMAILS } from "./env";
 
@@ -9,11 +12,26 @@ export async function getAdmin() {
   return user?.email && ADMIN_EMAILS.includes(user.email) ? user : null;
 }
 
+/**
+ * First line of every admin page. The layout's own check is not enough: a page's data can be asked for without its layout.
+ * Not signed in (or the sign-in ran out): the login page. Signed in as someone else: "not found".
+ */
+export async function requireAdmin() {
+  const user = await getUser();
+  if (!user) redirect("/login?next=/admin");
+  if (!user.email || !ADMIN_EMAILS.includes(user.email)) notFound();
+  return user;
+}
+
+/** The house-cost report is sold from its own page and is not in the product list, so its name is given here. */
+export const productTitle = (slug: string) => (slug === GHAR_SLUG ? "House cost report" : findProduct(slug)?.title ?? slug);
+export const orderTitle = (o: { product_slug: string; addon_slug?: string | null }) => productTitle(o.product_slug) + (o.addon_slug ? ` + ${productTitle(o.addon_slug)}` : "");
+
 export type AdminUser = User & {
   created_at: number;
   name: string | null; whatsapp: string | null; address: string | null; city: string | null; active: number | null;
   purchases: { product_slug: string; expires_at: number | null; created_at: number }[];
-  orders: { id: string; product_slug: string; amount: number; status: string; razorpay_payment_id: string | null; created_at: number }[];
+  orders: { id: string; product_slug: string; addon_slug: string | null; amount: number; status: string; razorpay_payment_id: string | null; created_at: number }[];
 };
 
 export type UserSummary = {
@@ -62,7 +80,7 @@ export async function searchUsers(q: string): Promise<AdminUser[]> {
     out.push({
       ...u,
       purchases: await all("SELECT product_slug, expires_at, created_at FROM purchases WHERE user_id = ? ORDER BY created_at DESC", [id]) as any,
-      orders: await all("SELECT id, product_slug, amount, status, razorpay_payment_id, created_at FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 30", [id]) as any,
+      orders: await all("SELECT id, product_slug, addon_slug, amount, status, razorpay_payment_id, created_at FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 30", [id]) as any,
     });
   }
   return out;
@@ -127,14 +145,23 @@ export async function getStats(): Promise<AdminStats> {
   const n = async (sql: string, args: unknown[] = []) => Number((await one<{ n: number }>(sql, args))?.n ?? 0);
   const paid = await one<{ c: number; s: number }>("SELECT COUNT(*) AS c, COALESCE(SUM(amount), 0) AS s FROM orders WHERE status = 'paid'");
   const paid30 = await one<{ c: number; s: number }>("SELECT COUNT(*) AS c, COALESCE(SUM(amount), 0) AS s FROM orders WHERE status = 'paid' AND paid_at > ?", [Date.now() - 30 * day]);
-  const top = await all<{ product_slug: string; n: number; s: number }>(
-    "SELECT product_slug, COUNT(*) AS n, COALESCE(SUM(amount), 0) AS s FROM orders WHERE status = 'paid' GROUP BY product_slug ORDER BY s DESC LIMIT 5");
+  // A report bought together with the seven books is one payment: the report gets its own price here, the books the rest.
+  const sold = await all<{ product_slug: string; addon_slug: string | null; amount: number; n: number }>(
+    "SELECT product_slug, addon_slug, amount, COUNT(*) AS n FROM orders WHERE status = 'paid' GROUP BY product_slug, addon_slug, amount");
+  const by = new Map<string, { product_slug: string; n: number; s: number }>();
+  const add = (slug: string, count: number, sum: number) => { const t = by.get(slug) ?? { product_slug: slug, n: 0, s: 0 }; t.n += count; t.s += sum; by.set(slug, t); };
+  for (const r of sold) {
+    const count = Number(r.n), amount = Number(r.amount), first = r.addon_slug ? Math.min(GHAR_PRICE, amount) : amount;
+    add(r.product_slug, count, count * first);
+    if (r.addon_slug) add(r.addon_slug, count, count * (amount - first));
+  }
+  const top = [...by.values()].sort((a, b) => b.s - a.s).slice(0, 5);
   return {
     users: await n("SELECT COUNT(*) AS n FROM users"),
     newUsers7d: await n("SELECT COUNT(*) AS n FROM users WHERE created_at > ?", [Date.now() - 7 * day]),
     paidOrders: Number(paid?.c ?? 0), revenue: Number(paid?.s ?? 0),
     paidOrders30d: Number(paid30?.c ?? 0), revenue30d: Number(paid30?.s ?? 0),
-    top: top.map((t) => ({ product_slug: t.product_slug, n: Number(t.n), s: Number(t.s) })),
+    top,
   };
 }
 
@@ -186,7 +213,7 @@ export async function orderTotals(f: OrderFilter) {
 export async function getOrder(id: string) {
   const o = await one<AdminOrder>(`SELECT ${ORDER_COLS} FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?`, [id]);
   if (!o) return null;
-  const access = await one<{ created_at: number; expires_at: number | null }>("SELECT created_at, expires_at FROM purchases WHERE user_id = ? AND product_slug = ?", [o.user_id, o.product_slug]);
+  const access = await one<{ created_at: number; expires_at: number | null }>("SELECT created_at, expires_at FROM purchases WHERE user_id = ? AND product_slug = ?", [o.user_id, o.addon_slug ?? o.product_slug]);
   return { order: o, access };
 }
 
@@ -199,7 +226,7 @@ const csv = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 /** CSV of the orders matching a filter (opens in Excel/Sheets). */
 export async function ordersCsv(f: OrderFilter): Promise<string> {
   const rows = await listOrders(f, 5000);
-  const head = ["Date", "Order ID", "Status", "Book", "Amount", "Coupon", "Name", "Email", "Phone", "Payment ID", "Note"];
-  const iso = (t: number | null) => (t ? new Date(Number(t)).toISOString() : "");
-  return [head.map(csv).join(","), ...rows.map((o) => [iso(o.paid_at ?? o.created_at), o.id, o.status, o.addon_slug ? `${o.product_slug} + ${o.addon_slug}` : o.product_slug, o.amount, o.coupon_code, o.name, o.email, o.phone, o.razorpay_payment_id, o.notes].map(csv).join(","))].join("\n");
+  const head = ["Date", "Order ID", "Status", "Product", "Amount", "Coupon", "Name", "Email", "Phone", "Payment ID", "Note"];
+  const ist = (t: number | null) => (t ? new Date(Number(t) + 19_800_000).toISOString().slice(0, 16).replace("T", " ") : ""); // Indian time
+  return [head.map(csv).join(","), ...rows.map((o) => [ist(o.paid_at ?? o.created_at), o.id, o.status, orderTitle(o), o.amount, o.coupon_code, o.name, o.email, o.phone, o.razorpay_payment_id, o.notes].map(csv).join(","))].join("\n");
 }
