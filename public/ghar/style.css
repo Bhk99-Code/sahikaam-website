@@ -36,6 +36,7 @@ a{color:var(--deep)}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 input,select{width:100%;min-height:52px;border:1.5px solid #dcc6b7;border-radius:12px;background:#fff;color:var(--ink);font:600 18px Mukta,"Noto Sans Devanagari",sans-serif;padding:8px 14px}
 input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #ff9a6b;outline-offset:2px}
+[tabindex="-1"]:focus{outline:0}
 .combo{position:relative}
 #city{padding-right:40px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236d6057' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5L21 21'/%3E%3C/svg%3E") no-repeat right 12px center/20px}
 #city::placeholder{color:var(--soft);font-weight:400;opacity:1}
