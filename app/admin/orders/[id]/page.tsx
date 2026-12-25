@@ -5,7 +5,7 @@ import { CallButton } from "@/components/CallButton";
 import { getOrder, orderTitle, productTitle, requireAdmin } from "@/lib/admin";
 import { findProduct } from "@/lib/data";
 import { reportOf } from "@/lib/ghar/leads";
-import { GHAR_PRICE, GHAR_SLUG } from "@/lib/ghar/server";
+import { GHAR_PRICE, isGhar, SHORT_PRICE, SHORT_SLUG } from "@/lib/ghar/server";
 import { inr } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -22,9 +22,9 @@ export default async function AdminOrderPage({ params, searchParams }: { params:
   if (!found) notFound();
   const { order: o, access } = found;
   const product = findProduct(o.product_slug);
-  const isReport = o.product_slug === GHAR_SLUG;
+  const isReport = isGhar(o.product_slug), short = o.product_slug === SHORT_SLUG;
   const report = isReport ? await reportOf(o.id) : null;
-  const base = isReport ? o.amount : product?.price ?? o.amount; // the report has no coupons, and its price has changed once
+  const base = short ? SHORT_PRICE : isReport ? GHAR_PRICE + (o.addon_slug ? findProduct(o.addon_slug)?.price ?? 0 : 0) : product?.price ?? o.amount;
   const discount = Math.max(0, base - o.amount);
   const paid = o.status === "paid";
   const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
@@ -67,12 +67,12 @@ export default async function AdminOrderPage({ params, searchParams }: { params:
 
         {isReport && (
           <section className="card p-5">
-            <h2 className="font-display text-[18px] font-bold text-cream">House cost report</h2>
+            <h2 className="font-display text-[18px] font-bold text-cream">{short ? "Short house report (structure)" : "House cost report"}</h2>
             {report ? (
               <div className="mt-2 divide-y divide-ink/[0.07]">
                 <Row k="Name on report">{report.name || "—"}</Row>
                 <Row k="House">{[report.city, report.plot, report.floors, report.beds].filter(Boolean).join(" · ")}</Row>
-                {report.total && <Row k="Total in the report">{report.total}{report.area && ` · ${report.area}`}</Row>}
+                {report.total && <Row k={short ? "Materials in the report" : "Total in the report"}>{report.total}{report.area && ` · ${report.area}`}</Row>}
               </div>
             ) : <p className="mt-2 text-[14px] text-fog">No house details are kept for this order.</p>}
             {paid && report?.kept ? <a href={`/api/admin/reports/${o.id}`} target="_blank" className="btn-primary mt-3 h-12 w-full text-[14px]">Open report PDF</a>

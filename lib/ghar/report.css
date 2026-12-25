@@ -77,6 +77,8 @@ td:last-child{font-weight:600;white-space:nowrap}
 .stack i{display:block;height:1.5rem}
 i.m{background:linear-gradient(90deg,#ff9565,#ffb088)}i.l{background:linear-gradient(90deg,#ffd27f,#ffe1a6)}i.b{background:linear-gradient(90deg,#f7bfa8,#fbd8c8)}i.o{background:linear-gradient(90deg,#d9d0c8,#e8e2dc)}
 .kv dt i{display:inline-block;width:.875rem;height:.875rem;border-radius:.25rem;margin-right:.625rem}
+.plain .blk{margin-top:0}.plain h4{display:none}
+.short .btn+small{margin-top:.5rem}
 .miss li{padding:var(--row) 0;border-bottom:1px solid var(--line)}
 /* books */
 .books{background:var(--g2);position:relative}

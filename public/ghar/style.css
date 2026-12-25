@@ -89,6 +89,19 @@ button,.btn{font:700 18px/1.2 Mukta,"Noto Sans Devanagari",sans-serif;min-height
 .fit{background:#fff5d9;border-radius:12px;padding:11px 14px;margin:12px 0;font-size:16px}
 .save{background:var(--g1);border-radius:14px;padding:14px 16px;margin:14px 0}
 .save b{display:block;font-size:23px;line-height:1.3}
+.peek{border:1.5px solid var(--rule);border-radius:14px;padding:16px 16px 4px;margin:14px 0;overflow:hidden}
+.peek h4{margin:14px 0 8px;font-size:18px;line-height:1.35}
+.peek table{width:100%;border-collapse:collapse;margin:10px 0}
+.peek th{font-size:15px;font-weight:700;text-align:right;color:var(--deep);padding:4px 0;border-bottom:1.5px solid var(--rule)}
+.peek td{padding:6px 0 6px 10px;border-bottom:1px solid var(--line);font-size:16px;line-height:1.35;text-align:right;white-space:nowrap}
+.peek th:first-child,.peek td:first-child{text-align:left;padding-left:0;white-space:normal}
+.peek td+td{font-weight:700}
+.peek .sum{margin:12px 0 8px}.peek .sum p{background:var(--g1);border-radius:12px;padding:10px 12px}.peek .sum span{display:block;font-size:16px;line-height:1.3}.peek .sum b{font-size:24px;line-height:1.25;white-space:nowrap}
+.peek .t td{font-weight:800;border:0}
+.peek ul{margin:0 -16px;padding:4px 16px;background:#fbf4ee}
+.peek li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);color:var(--soft);font-weight:600}
+.peek li:last-child{border:0}
+.peek svg{flex:none;color:#b99f8f}
 /* sections */
 .sec{padding:46px 0 6px}
 .sec>p.lead,.lead{max-width:36em;margin-top:8px;color:var(--soft)}
@@ -143,3 +156,28 @@ footer a{display:inline-block;padding:8px 9px}
 #repbody{padding:12px 0 40px;outline:0}
 
 .waline{margin:9px 0 0;font-size:16px;line-height:1.5;color:var(--ink)}
+/* the reports side by side, and the choice above the pay button */
+.cmp{padding:6px 0 0;overflow:hidden}
+.cmp table{width:100%;border-collapse:collapse;table-layout:fixed}
+.cmp th,.cmp td{padding:9px 0;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle;width:60px}
+.cmp th:first-child{width:auto;text-align:left;font-weight:600;font-size:16px;line-height:1.35;padding:9px 8px 9px 16px}
+.cmp thead th{font-size:18px;font-weight:800;padding:12px 0}
+.cmp thead th:first-child{font-size:15px;font-weight:400;color:var(--soft)}
+.cmp .on{background:#fff0e7}.cmp thead .on{background:var(--or);color:#fff}
+.cmp tbody tr:last-child>*{border-bottom:0}
+.cmp i{display:block;margin:0 auto;padding:0;background:none;border-radius:0}
+.cmp .y{width:18px;height:10px;border:solid var(--or);border-width:0 0 3.5px 3.5px;transform:translateY(-3px) rotate(-45deg)}
+.cmp .n{width:12px;height:2.5px;border-radius:2px;background:#cdbdb2}
+.pick{margin-bottom:18px}
+.pick label{display:block;position:relative;margin-top:8px}
+.pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;min-height:0;margin:0;cursor:pointer}
+.pick label>span{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:baseline;border:1.5px solid #dcc6b7;border-radius:14px;padding:11px 14px 11px 46px}
+.pick label>span:before{content:"";position:absolute;left:14px;top:14px;width:22px;height:22px;box-sizing:border-box;border:2px solid #b99f8f;border-radius:50%;background:#fff}
+.pick b{font-size:18px;line-height:1.35}.pick em{font-style:normal;font-weight:800;font-size:22px;line-height:1.2}
+.pick small{grid-column:1/-1}
+.pick input:checked+span{background:#fff0e7;border-color:var(--or);box-shadow:inset 0 0 0 1px var(--or)}
+.pick input:checked+span:before{border:6px solid var(--or)}
+.pick input:checked+span em{color:var(--deep)}
+.pick input:focus-visible+span{outline:3px solid #ff9a6b;outline-offset:2px}
+.parts13{margin-top:26px}
+.peek li>span{flex:1}.peek li b{font-size:15px;font-weight:700}

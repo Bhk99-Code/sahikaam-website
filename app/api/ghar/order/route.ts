@@ -9,21 +9,22 @@ import { confirmGharOrder } from "@/lib/ghar/confirm";
 import { rememberSource } from "@/lib/dash";
 import { rememberBrowser } from "@/lib/meta";
 import { reuse, startPayment } from "@/lib/ghar/payPage";
-import { GHAR_PRICE, GHAR_SLUG, gharReady, reportPage } from "@/lib/ghar/server";
+import { GHAR_PRICE, GHAR_SLUG, gharReady, reportPage, SHORT_SLUG } from "@/lib/ghar/server";
 
 // The token opens nothing until the order is paid. The page keeps it before the payment window opens, so a reload cannot lose the report.
 // url is there only when the page asked for Razorpay's own page (page: true, lib/ghar/payPage.ts).
 const reply = (rzpId: string, id: string, url?: string) => NextResponse.json({ orderId: rzpId, amount: GHAR_PRICE, id, token: downloadToken(id), ...(url ? { url } : {}) });
 
-/** Is this order paid? The page asks after a reload, or when the payment window closed without a word. */
+/** Is this order paid, and for what? The page asks after a reload, or when the payment window closed without a word. */
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams, id = q.get("id") ?? "";
   if (!validDownloadToken(id, q.get("t") ?? "")) return NextResponse.json({ error: "This link is not valid." }, { status: 403 });
   if (!(await hit(`ghar-ask:${id}`, 60, 3_600_000))) return NextResponse.json({ error: "too many" }, { status: 429 });
-  return NextResponse.json({ paid: await confirmGharOrder(id) }, { headers: { "Cache-Control": "no-store" } });
+  const paid = await confirmGharOrder(id), o = await one<{ amount: number; product_slug: string }>("SELECT amount, product_slug FROM orders WHERE id = ?", [id]);
+  return NextResponse.json({ paid, ...(o ? { amount: Number(o.amount), short: o.product_slug === SHORT_SLUG } : {}) }, { headers: { "Cache-Control": "no-store" } });
 }
 
-/** Starts the payment for one saved estimate. The report is made and kept here, so a later rate change cannot alter what was sold. */
+/** Starts the payment of the full report for one saved estimate. The report is made and kept here, so a later rate change cannot alter what was sold. */
 export async function POST(req: Request) {
   const b = await req.json().catch(() => ({} as any)), name = String(b.name ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
   if (!name) return NextResponse.json({ error: "name needed" }, { status: 400 });

@@ -63,7 +63,7 @@ export async function catchUp(): Promise<number> {
     WHERE l.wa_line IS NOT NULL AND l.lang = 'hi' AND l.parent_id IS NULL AND (l.source IS NULL OR l.source NOT IN ('again', 'whatsapp')) AND l.created_at > ? AND l.created_at < ?
       AND (c.mobile IS NULL OR c.ended = 'test')
       AND NOT EXISTS (SELECT 1 FROM wa_stops s WHERE s.who = l.mobile) AND NOT EXISTS (SELECT 1 FROM wa_chats t WHERE t.who = l.mobile) AND NOT EXISTS (SELECT 1 FROM wa_sent w WHERE w.mobile = l.mobile)
-      AND NOT EXISTS (SELECT 1 FROM house_leads k JOIN orders o ON o.id = k.order_id WHERE k.mobile = l.mobile AND o.status = 'paid')
+      AND NOT EXISTS (SELECT 1 FROM house_leads k JOIN orders o ON o.id = k.order_id WHERE k.mobile = l.mobile AND o.status = 'paid' AND o.product_slug = '${GHAR_SLUG}')
     GROUP BY l.mobile ORDER BY MAX(l.created_at) DESC`, [now - OLD, now - MIN]);
   const owners = ADMIN_EMAILS.length ? await all<{ phone: string | null; whatsapp: string | null }>(`SELECT phone, whatsapp FROM users WHERE LOWER(email) IN (${ADMIN_EMAILS.map(() => "?").join(", ")})`, ADMIN_EMAILS) : [];
   const tail = (s: string | null) => (s ?? "").replace(/\D/g, "").slice(-10), skip = new Set([tail(ours), ...owners.flatMap((o) => [tail(o.phone), tail(o.whatsapp)])].filter(Boolean));

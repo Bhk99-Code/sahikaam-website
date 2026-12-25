@@ -6,7 +6,7 @@ import { sendMail } from "./mail";
 import { sendCode } from "./auth";
 import { isEmailConfigured, isProduction, SITE_URL } from "./env";
 import { downloadToken } from "./downloadToken";
-import { GHAR_SLUG } from "./ghar/server";
+import { GHAR_SLUG, isGhar } from "./ghar/server";
 import { noteSiteSale } from "./ghar/waPaid";
 import { purchaseToMeta } from "./meta";
 
@@ -33,10 +33,11 @@ export async function markPaidAndGrant(razorpayOrderId: string, razorpayPaymentI
     if (first.changes) purchaseToMeta(order);
     else wasAlreadyPaid = true;
   }
-  // The house-cost report is not a library book: its buyer downloads it on the page and needs no library sign-in.
+  // The house-cost report, full or short, is not a library book: its buyer downloads it on the page and needs no library sign-in.
   // Books bought in the same payment (addon_slug) do go to the library, and their sign-in link goes to the email.
-  if (order.product_slug === GHAR_SLUG) {
-    if (!wasAlreadyPaid) noteSiteSale(order.id).catch(() => console.error("report to whatsapp not started"));
+  if (isGhar(order.product_slug)) {
+    // Only the full one goes to WhatsApp by itself: Meta's approved message speaks of the whole report and its four papers.
+    if (!wasAlreadyPaid && order.product_slug === GHAR_SLUG) noteSiteSale(order.id).catch(() => console.error("report to whatsapp not started"));
     if (order.addon_slug) {
       await grantProduct(order.user_id, order.addon_slug, order.id);
       if (!wasAlreadyPaid) sendAccessMessage(order.user_id).catch((e) => console.error("sendAccessMessage", e));
