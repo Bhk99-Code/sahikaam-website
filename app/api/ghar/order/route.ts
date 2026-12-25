@@ -6,6 +6,7 @@ import { isRazorpayConfigured } from "@/lib/env";
 import { downloadToken, validDownloadToken } from "@/lib/downloadToken";
 import { hit } from "@/lib/rateLimit";
 import { confirmGharOrder } from "@/lib/ghar/confirm";
+import { rememberBrowser } from "@/lib/meta";
 import { createRazorpayOrder } from "@/lib/razorpay";
 import { GHAR_PRICE, GHAR_SLUG, gharReady, reportPage } from "@/lib/ghar/server";
 
@@ -34,6 +35,7 @@ export async function POST(req: Request) {
   if (old?.status === "paid") return NextResponse.json({ error: "already paid" }, { status: 409 });
   if (old?.status === "created" && old.user_id === user.id && now - Number(old.created_at) < 15 * 60_000) {
     await run("UPDATE house_leads SET name = ?, report_html = ? WHERE id = ?", [name, html, lead.id]);
+    await rememberBrowser(req, old.id);
     return reply(old.razorpay_order_id, old.id);
   }
   // An older unpaid order may still be paid from a bank page left open, so it keeps its own copy of the lead.
@@ -48,5 +50,6 @@ export async function POST(req: Request) {
   catch (e) { console.error(e); return NextResponse.json({ error: "payment gateway" }, { status: 502 }); }
   await run("INSERT INTO orders (id, user_id, product_slug, amount, coupon_code, razorpay_order_id, status, created_at) VALUES (?, ?, ?, ?, NULL, ?, 'created', ?)", [orderId, user.id, GHAR_SLUG, GHAR_PRICE, rzp.id, now]);
   await run("UPDATE house_leads SET name = ?, order_id = ?, report_html = ? WHERE id = ?", [name, orderId, html, leadId]);
+  await rememberBrowser(req, orderId);
   return reply(rzp.id, orderId);
 }

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { normalizePhone } from "@/lib/auth";
 import { hit } from "@/lib/rateLimit";
 import { cleanAnswers, docPath, GHAR_DOCS, gharReady, rules, saveLead, savings } from "@/lib/ghar/server";
+import { leadToMeta } from "@/lib/meta";
 import { formData, publicView, quoteFor } from "@/lib/ghar/quote.js";
 
 export const dynamic = "force-dynamic";
@@ -29,5 +30,6 @@ export async function POST(req: Request) {
   if (!mobile) return NextResponse.json({ error: "bad mobile" }, { status: 400 });
   const lead = crypto.randomUUID();
   await saveLead(lead, mobile, a, Q.low, Q.high, body.lang === "en" ? "en" : "hi", "ghar-kharch");
+  leadToMeta(req, body.ev, mobile);
   return NextResponse.json({ ...publicView(Q, S, true), lead });
 }

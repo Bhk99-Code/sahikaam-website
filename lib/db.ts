@@ -46,6 +46,10 @@ const MYSQL_SCHEMA = [
     low BIGINT NOT NULL, high BIGINT NOT NULL, lang VARCHAR(2) NOT NULL, source VARCHAR(40), order_id VARCHAR(36) UNIQUE,
     report_html MEDIUMTEXT, created_at BIGINT NOT NULL
   ) CHARACTER SET utf8mb4`,
+  // Browser details of an order not yet paid, for Meta's server-side count. Deleted when it is paid, or after 7 days. See lib/meta.ts.
+  `CREATE TABLE IF NOT EXISTS meta_orders (
+    order_id VARCHAR(36) PRIMARY KEY, browser TEXT NOT NULL, created_at BIGINT NOT NULL
+  ) CHARACTER SET utf8mb4`,
 ];
 
 // Columns added after the first release. Each runs once; "duplicate column" errors are ignored.

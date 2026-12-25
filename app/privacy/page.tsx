@@ -1,13 +1,18 @@
 import type { Metadata } from "next";
 import { Policy } from "@/components/Policy";
 import { SUPPORT_EMAIL } from "@/lib/env";
+import { metaServerOn } from "@/lib/meta";
 
 export const metadata: Metadata = { title: "Privacy Policy" };
 
+// The words about our server telling Meta show exactly while it does so (META_CAPI_TOKEN is set).
+export const dynamic = "force-dynamic";
+
 export default function Privacy() {
+  const server = metaServerOn();
   return (
     <Policy title="Privacy Policy">
-      <p className="text-[13px] text-fog">Last updated: 24 December 2026</p>
+      <p className="text-[13px] text-fog">Last updated: {server ? 25 : 24} December 2026</p>
       <h2>What we collect</h2>
       <ul>
         <li><b>Account:</b> your email address, used to sign you in.</li>
@@ -26,13 +31,14 @@ export default function Privacy() {
         <li>To prevent piracy (only signed-in buyers can open a book).</li>
       </ul>
       <h2>Who we share it with</h2>
-      <p>The providers that run the service: Razorpay (payments) and Hostinger (website hosting, database and email). Meta (Facebook and Instagram) and Microsoft receive the usage data described under “Cookies and tracking”. We never sell your data.</p>
+      <p>The providers that run the service: Razorpay (payments) and Hostinger (website hosting, database and email). Meta (Facebook and Instagram) and Microsoft receive the data described under “Cookies and tracking”. We never sell your data.</p>
       <h2>Your rights</h2>
       <p>To see, correct or delete your data, write to {SUPPORT_EMAIL}.</p>
       <h2>Cookies and tracking</h2>
       <ul>
         <li><b>Sign-in cookie:</b> keeps you signed in.</li>
         <li><b>Meta Pixel:</b> tells Meta which pages you open and when you ask for a house estimate, start a payment or buy. Meta uses its own cookies for this and may link it to your Facebook or Instagram account. We use it to measure our ads and to choose who sees them.</li>
+        {server && <li><b>From our server to Meta:</b> when you ask for a house estimate with your mobile number, or buy, our server also tells Meta, so that it is counted even if the Pixel is blocked. It sends your mobile number or email only in scrambled (hashed) form, which Meta can match with a number or email it already has. It also sends your IP address, your browser type, Meta’s cookie numbers if there are any, the page address, and for an order what you bought and the amount. For an order that is not paid, we delete the browser details kept for this after 7 days.</li>}
         <li><b>Microsoft Clarity:</b> records clicks, taps and scrolling on our pages, so that we can see where people get stuck.</li>
         <li><b>Saved on your phone or computer:</b> the link to a house report you bought, so that you can open it again. It stays in your browser.</li>
       </ul>

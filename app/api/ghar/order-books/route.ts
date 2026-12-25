@@ -6,6 +6,7 @@ import { one, run } from "@/lib/db";
 import { downloadToken } from "@/lib/downloadToken";
 import { isRazorpayConfigured } from "@/lib/env";
 import { hit } from "@/lib/rateLimit";
+import { rememberBrowser } from "@/lib/meta";
 import { createRazorpayOrder } from "@/lib/razorpay";
 import { BOOKS_SLUG, booksOffer, withoutBooksAd } from "@/lib/ghar/books";
 import { GHAR_PRICE, GHAR_SLUG, gharReady, reportPage } from "@/lib/ghar/server";
@@ -44,6 +45,7 @@ export async function POST(req: Request) {
     [lead.id, user.id, BOOKS_SLUG, amount, now - 15 * 60_000]);
   if (old) {
     await run("UPDATE house_leads SET name = ?, lang = ?, report_html = ? WHERE id = ?", [name, lang, html, old.lead]);
+    await rememberBrowser(req, old.id);
     return reply(old.razorpay_order_id, old.id);
   }
   // Each order keeps its own copy of the estimate, so the report-only order of the same estimate is never touched.
@@ -55,5 +57,6 @@ export async function POST(req: Request) {
     [crypto.randomUUID(), name, lang, orderId, html, now, lead.id]);
   await run("INSERT INTO orders (id, user_id, product_slug, addon_slug, amount, coupon_code, razorpay_order_id, status, created_at) VALUES (?, ?, ?, ?, ?, NULL, ?, 'created', ?)",
     [orderId, user.id, GHAR_SLUG, BOOKS_SLUG, amount, rzp.id, now]);
+  await rememberBrowser(req, orderId);
   return reply(rzp.id, orderId);
 }

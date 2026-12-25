@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { getProduct, getUser, ownsProduct } from "@/lib/data";
 import { priceWithCoupon } from "@/lib/pricing";
+import { rememberBrowser } from "@/lib/meta";
 import { createRazorpayOrder } from "@/lib/razorpay";
 import { one, run } from "@/lib/db";
 import { grantProduct, sendAccessMessage } from "@/lib/grant";
@@ -53,10 +54,13 @@ export async function POST(req: Request) {
   if (!isRazorpayConfigured) return NextResponse.json({ error: "Online payment will start soon. For now, please contact us on WhatsApp or email." }, { status: 503 });
 
   // Reuse a recent unpaid order for the same product and price instead of creating duplicates
-  const recent = await one<{ razorpay_order_id: string }>(
-    "SELECT razorpay_order_id FROM orders WHERE user_id = ? AND product_slug = ? AND amount = ? AND status = 'created' AND created_at > ? ORDER BY created_at DESC",
+  const recent = await one<{ id: string; razorpay_order_id: string }>(
+    "SELECT id, razorpay_order_id FROM orders WHERE user_id = ? AND product_slug = ? AND amount = ? AND status = 'created' AND created_at > ? ORDER BY created_at DESC",
     [user.id, product.slug, price.amount, now - 15 * 60_000]);
-  if (recent?.razorpay_order_id) return NextResponse.json({ orderId: recent.razorpay_order_id, amount: price.amount });
+  if (recent?.razorpay_order_id) {
+    await rememberBrowser(req, recent.id);
+    return NextResponse.json({ orderId: recent.razorpay_order_id, amount: price.amount });
+  }
 
   const id = crypto.randomUUID();
   let rzpOrder;
@@ -68,5 +72,6 @@ export async function POST(req: Request) {
   }
   await run("INSERT INTO orders (id, user_id, product_slug, amount, coupon_code, razorpay_order_id, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'created', ?)",
     [id, user.id, product.slug, price.amount, price.coupon, rzpOrder.id, now]);
+  await rememberBrowser(req, id);
   return NextResponse.json({ orderId: rzpOrder.id, amount: price.amount });
 }

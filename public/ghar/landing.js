@@ -156,9 +156,9 @@ $('form').addEventListener('input', e => {
   fail('err'); live(); keep();
 });
 /* one question to whoever does the sums: without a number only the lower end comes back */
-async function ask(mobile){
+async function ask(mobile, ev){
   if (!LIVE) { full = quoteFor(book, A); return publicView(full, SAVE, !!mobile); }
-  const r = await fetch('/api/ghar/estimate', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({a: A, mobile, lang: L})});
+  const r = await fetch('/api/ghar/estimate', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({a: A, mobile, lang: L, ev})});
   if (!r.ok) throw Error('estimate ' + r.status); return r.json();
 }
 const busy = async (b, f, err) => { b.disabled = true; try { await f(); } catch (e) { console.error(e); fail(err, e.say || T.e_net); } b.disabled = false; };
@@ -176,7 +176,8 @@ $('back').onclick = () => { step--; fail('err'); steps(); live(); keep(); };
 each('[data-edit]', b => b.onclick = () => { step = 1; steps(); show('form'); keep(); });
 $('gate').addEventListener('submit', async e => {
   e.preventDefault(); const m = phone($('mob').value); if (!m) { $('mob').focus(); return fail('err2', T.e_mob); }
-  fail('err2'); await busy($('gate').querySelector('.go'), async () => { Q = await ask(m); track('Lead', {content_name: 'ghar-kharch'}); show('answer'); keep(); }, 'err2');
+  fail('err2'); await busy($('gate').querySelector('.go'), async () => { const ev = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;   // the server tells Meta the same id, so a lead counts once
+    Q = await ask(m, ev); track('Lead', {content_name: 'ghar-kharch'}, ev); show('answer'); keep(); }, 'err2');
 });
 $('pay').addEventListener('submit', e => {
   e.preventDefault();

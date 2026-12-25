@@ -7,6 +7,7 @@ import { sendCode } from "./auth";
 import { isEmailConfigured, isProduction, SITE_URL } from "./env";
 import { downloadToken } from "./downloadToken";
 import { GHAR_SLUG } from "./ghar/server";
+import { purchaseToMeta } from "./meta";
 
 /**
  * Marks an order paid and gives the buyer access to the product
@@ -27,6 +28,7 @@ export async function markPaidAndGrant(razorpayOrderId: string, razorpayPaymentI
   if (!wasAlreadyPaid) {
     await run("UPDATE orders SET status = 'paid', razorpay_payment_id = ?, paid_at = ? WHERE id = ? AND status <> 'paid'",
       [razorpayPaymentId, Date.now(), order.id]);
+    purchaseToMeta(order);
   }
   // The house-cost report is not a library book: its buyer downloads it on the page and needs no library sign-in.
   // Books bought in the same payment (addon_slug) do go to the library, and their sign-in link goes to the email.
