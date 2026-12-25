@@ -85,8 +85,12 @@ export async function toPdf(html: string): Promise<ArrayBuffer | null> {
 export const docPath = (i: number) => { const d = GHAR_DOCS[i]; const f = d && path.join(bonusDir(), "ghar", d.file); return f && fs.existsSync(f) ? f : null; };
 
 export const leadByOrder = (orderId: string) => one<{ report_html: string | null }>("SELECT report_html FROM house_leads WHERE order_id = ?", [orderId]);
-/** Which wording of the WhatsApp tick (index.html, q_wa) the person said yes to. Raise it whenever the wording changes. */
-export const WA_LINE = "hi-1";
-export const saveLead = (id: string, mobile: string, a: Answers, low: number, high: number, lang: string, source: string, wa = false) =>
+/**
+ * Which WhatsApp wording stood under the number box when the number was given: the page says so itself. Null = never message this lead.
+ * "hi-2" / "en-2" = the line "giving your number means we write to you on WhatsApp". true = the tick box ("hi-1") that was up for a short
+ * while on 25 Dec 2026; a page kept open from then may still send it, and a box left empty sends false, which stays null.
+ */
+export const waLine = (v: unknown) => (v === true ? "hi-1" : v === "hi-2" || v === "en-2" ? v : null);
+export const saveLead = (id: string, mobile: string, a: Answers, low: number, high: number, lang: string, source: string, wa: string | null = null) =>
   run("INSERT INTO house_leads (id, mobile, answers, low, high, lang, source, created_at, wa_yes_at, wa_line) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    [id, mobile, JSON.stringify(a), Math.round(low), Math.round(high), lang, source, Date.now(), wa ? Date.now() : null, wa ? WA_LINE : null]);
+    [id, mobile, JSON.stringify(a), Math.round(low), Math.round(high), lang, source, Date.now(), wa ? Date.now() : null, wa]);

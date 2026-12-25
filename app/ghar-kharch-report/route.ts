@@ -19,12 +19,12 @@ export async function GET() {
   // The page's payment step must know how to ask for the books order; without that the report is sold alone.
   const canAdd = fs.readFileSync(path.join(process.cwd(), "public", "ghar", "landing.js"), "utf8").includes("GHAR_EXT");
   const books = `<script>window.GHAR_BOOKS=${JSON.stringify(canAdd ? booksOffer() : null)}</script>`;
-  // The WhatsApp yes has one wording for both pages: it is taken from the short page and put above the button here too.
-  const tick = s.match(/<label class="wayes"[\s\S]*?<\/label>/)?.[0] ?? "";
+  // The WhatsApp line has one wording for both pages: it is taken from the short page and put right under the number box here too.
+  const line = s.match(/<p class="waline"[\s\S]*?<\/p>/)?.[0] ?? "";
   const html = fs.readFileSync(file, "utf8").replace(/<!--sample-->[\s\S]*?<!--\/sample-->/g, "")
     .replace(/<meta name="claude:search"[^>]*>/, '<meta name="description" content="घर बनाने का मोटा खर्च मुफ़्त में देखिए। पूरी रिपोर्ट में सीमेंट, सरिया, ईंट और हर चीज़ की गिनती, रेट और रकम।">')
     .replace(/(href|src)="(full\.css|logo\.svg|(?:words|words-full|cities|landing|full)\.js|book[1-7]\.jpg|house\.webp)"/g, '$1="/ghar/$2"')
-    .replace('<p class="err" id="err2"', (x) => tick + x)
+    .replace(/<input id="mob"[^>]*>/, (x) => x + line)
     .replace("</head>", () => s.slice(a, b) + books + "</head>");
   return new NextResponse(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
 }

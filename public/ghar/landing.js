@@ -155,10 +155,11 @@ $('form').addEventListener('input', e => {
   if (id === 'city') return; if (id === 'pw') A.w = +value; else if (id === 'pl') A.l = +value; else if (name === 'x' || name === 'mod') pickExtras(); else if (name in A) A[name] = +value;
   fail('err'); live(); keep();
 });
+/* wa = which wording of the WhatsApp line stood under the number box (index.html, q_wa): raise the 2 when the wording changes, also in lib/ghar/server.ts */
 /* one question to whoever does the sums: without a number only the lower end comes back */
 async function ask(mobile, ev){
   if (!LIVE) { full = quoteFor(book, A); return publicView(full, SAVE, !!mobile); }
-  const r = await fetch('/api/ghar/estimate', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({a: A, mobile, lang: L, ev, wa: !!mobile && L === 'hi' && !!$('wayes')?.checked})});
+  const r = await fetch('/api/ghar/estimate', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({a: A, mobile, lang: L, ev, wa: mobile && $('waline') ? L + '-2' : undefined})});
   if (!r.ok) throw Error('estimate ' + r.status); return r.json();
 }
 const busy = async (b, f, err) => { b.disabled = true; try { await f(); } catch (e) { console.error(e); fail(err, e.say || T.e_net); } b.disabled = false; };
