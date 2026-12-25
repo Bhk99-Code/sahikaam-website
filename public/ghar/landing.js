@@ -113,9 +113,9 @@ function answer(){
 /* a glimpse of the report: these counts are all that the server sends, the locked lines are only names */
 function peek(){
   const g = Q.glimpse; if (!$('peek')) return; $('peek').hidden = !g; if (!g) return;
-  const tr = (n, c, k = '') => `<tr${k}><td>${t(n)}</td>${c.map(v => `<td>${v}</td>`).join('')}</tr>`, two = ([c, s]) => [`${nf(c)} ${t(T.bag)}`, s ? `${nf(s)} ${t(T.kg)}` : ''];
-  $('pk-iron').innerHTML = g.iron.map((r, i) => tr(T.iron[i], two(r))).join('') + tr(T.sum, two(g.sum), ' class="t"');
-  $('pk-wire').innerHTML = g.wire.map((v, i) => tr(T.wire[i], [v])).join('') + tr(T.sum, [g.wire.reduce((a, b) => a + b, 0)], ' class="t"');
+  const tr = (n, v, k = '') => `<tr${k}><td>${t(n)}</td><td>${v}</td></tr>`;
+  $('pk-cem').textContent = `${nf(g.cement)} ${t(T.bag)}`; $('pk-st').textContent = `${nf(g.steel)} ${t(T.kg)}`;
+  $('pk-wire').innerHTML = g.wire.map((v, i) => tr(T.wire[i], v)).join('') + tr(T.sum, g.wire.reduce((a, b) => a + b, 0), ' class="t"');
   $('pk-more').textContent = t(T.lockh(g.lines));
   $('pk-lock').innerHTML = T.lock.map(n => `<li><span>${t(n)}</span><svg viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="${t(T.locked)}"><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="7" width="10" height="7" rx="1.6" fill="currentColor"/></svg></li>`).join('');
 }

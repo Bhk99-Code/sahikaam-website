@@ -90,12 +90,13 @@ button,.btn{font:700 18px/1.2 Mukta,"Noto Sans Devanagari",sans-serif;min-height
 .save{background:var(--g1);border-radius:14px;padding:14px 16px;margin:14px 0}
 .save b{display:block;font-size:23px;line-height:1.3}
 .peek{border:1.5px solid var(--rule);border-radius:14px;padding:16px 16px 4px;margin:14px 0;overflow:hidden}
-.peek h4{margin:14px 0 4px;font-size:18px;line-height:1.35}
+.peek h4{margin:14px 0 8px;font-size:18px;line-height:1.35}
 .peek table{width:100%;border-collapse:collapse;margin:10px 0}
 .peek th{font-size:15px;font-weight:700;text-align:right;color:var(--deep);padding:4px 0;border-bottom:1.5px solid var(--rule)}
 .peek td{padding:6px 0 6px 10px;border-bottom:1px solid var(--line);font-size:16px;line-height:1.35;text-align:right;white-space:nowrap}
 .peek th:first-child,.peek td:first-child{text-align:left;padding-left:0;white-space:normal}
 .peek td+td{font-weight:700}
+.peek .sum{margin:12px 0 8px}.peek .sum p{background:var(--g1);border-radius:12px;padding:10px 12px}.peek .sum span{display:block;font-size:16px;line-height:1.3}.peek .sum b{font-size:24px;line-height:1.25;white-space:nowrap}
 .peek .t td{font-weight:800;border:0}
 .peek ul{margin:0 -16px;padding:4px 16px;background:#fbf4ee}
 .peek li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);color:var(--soft);font-weight:600}
