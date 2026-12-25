@@ -95,6 +95,7 @@ i.m{background:linear-gradient(90deg,#ff9565,#ffb088)}i.l{background:linear-grad
 .offer s{color:var(--soft);font-size:1.25rem;margin-left:.5rem}
 .ask .btn+small{margin-top:.5rem}
 .btn{display:table;margin-top:.5rem;background:linear-gradient(90deg,#ff9a6b,#ffbe8f);color:var(--ink);font-weight:700;border-radius:.75rem;padding:.625rem 1.25rem;text-decoration:none}
+.after{margin-top:.75rem}
 .end{display:flex;flex-direction:column;align-items:center;gap:1rem;text-align:center;padding:2rem 0 3rem}
 .end p{color:var(--soft);text-align:left}
 .end img{height:2.75rem}
