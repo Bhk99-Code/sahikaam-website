@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { findProduct } from "./data";
 import { all, one, run } from "./db";
 import { ADMIN_EMAILS, SITE_URL } from "./env";
+import { payStepsByOrder } from "./ghar/paySteps";
 import { rules } from "./ghar/server";
 import { cityLabel } from "../public/ghar/cities.js";
 import { STATES } from "../public/ghar/words.js";
@@ -88,7 +89,7 @@ export async function feed(afterVisit: number) {
     const a = parse(answers);
     return { city: a.city ? cityLabel(a.city, "en") : "", state: state.get(a.city) ?? "", plot: a.w && a.l ? `${a.w}×${a.l} ft` : "", floors: a.floors ?? null, beds: a.beds ?? null };
   };
-  const [orders, leads, visits, stops] = await Promise.all([
+  const [orders, leads, visits, stops, steps] = await Promise.all([
     all<any>(`SELECT o.id, o.product_slug, o.addon_slug, o.amount, o.coupon_code, o.razorpay_order_id, o.status, o.created_at, o.paid_at, u.name, u.email, u.phone, u.city,
       l.name AS lead_name, l.mobile, l.answers, l.source AS lead_source, s.utm, p.utm AS lead_utm, w.order_id AS wa
       FROM orders o LEFT JOIN users u ON u.id = o.user_id LEFT JOIN house_leads l ON l.order_id = o.id
@@ -99,6 +100,7 @@ export async function feed(afterVisit: number) {
       WHERE (l.source IS NULL OR l.source <> 'again') AND l.parent_id IS NULL ORDER BY l.created_at`),
     all<any>("SELECT id, sid, path, utm, ref, device, created_at FROM visits WHERE id > ? ORDER BY id LIMIT 5000", [afterVisit]),
     all<any>("SELECT who FROM wa_stops"),
+    payStepsByOrder(),
   ]);
   const title = (slug: string | null) => (slug ? findProduct(slug)?.title ?? slug : null), chat = { utm_source: "whatsapp", utm_medium: "chat" };
   return {
@@ -106,7 +108,7 @@ export async function feed(afterVisit: number) {
     orders: orders.map((o) => ({
       id: o.id, slug: o.product_slug, title: title(o.product_slug), addon: title(o.addon_slug), amount: Number(o.amount), coupon: o.coupon_code, rzp: o.wa ? null : o.razorpay_order_id,
       status: o.status, created: Number(o.created_at), paid: o.paid_at ? Number(o.paid_at) : null, name: o.lead_name || o.name, email: o.email, phone: o.mobile || o.phone,
-      ...(o.answers ? house(o.answers) : { city: o.city || "", state: "" }), whatsapp: Boolean(o.wa), utm: parse(o.utm ?? o.lead_utm ?? (o.wa || o.lead_source === "whatsapp" ? JSON.stringify(chat) : "{}")), mine: mine(o.email, o.mobile || o.phone),
+      ...(o.answers ? house(o.answers) : { city: o.city || "", state: "" }), whatsapp: Boolean(o.wa), utm: parse(o.utm ?? o.lead_utm ?? (o.wa || o.lead_source === "whatsapp" ? JSON.stringify(chat) : "{}")), mine: mine(o.email, o.mobile || o.phone), steps: steps.get(o.id) ?? [],
     })),
     leads: leads.map((l) => ({
       id: l.id, name: l.name, phone: l.mobile, ...house(l.answers), low: Number(l.low), high: Number(l.high), lang: l.lang, whatsapp: l.source === "whatsapp", created: Number(l.created_at),

@@ -189,16 +189,21 @@ $('pay').addEventListener('submit', e => {
   if (LIVE) busy($('paybtn'), pay, 'err3'); else { $('pay').hidden = true; $('mock').hidden = false; }
 });
 const post = async (u, b) => { const r = await fetch(u, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); if (!r.ok) throw Error(u + ' ' + r.status); return r.json(); };
+/* tells the server how far the payment window got, so the owner can see where buyers stop; it never waits and never stops a payment */
+const told = (o, s, e) => { try { fetch('/api/ghar/pay-step', {method: 'POST', keepalive: true, headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: o.id, t: o.token, s, r: e?.reason, d: e?.description})}).catch(() => {}); } catch {} };
 /* real payment: server makes the order, Razorpay takes the money, server checks its signature before the report opens */
 async function pay(){
   const name = $('nm').value.trim(), o = await (window.GHAR_EXT?.order ?? (b => post('/api/ghar/order', b)))({lead: Q.lead, name, lang: L});
   /* kept before the payment window opens: a UPI app can reload this page, and then the report is still found */
   remember({id: o.id, t: o.token, name, v: o.amount}); const mine = {orderId: o.id, token: o.token}, ok = r => { order = r; sold(o.id, o.amount); finish(); };
-  await new Promise((done, stop) => {
+  /* Razorpay's window says "render" once it has drawn itself */
+  let seen = false; const drawn = e => { try { if (seen || !/(^|\.)razorpay\.com$/.test(new URL(e.origin).hostname)) return; const m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if ([m?.event, m?.type, m?.action].includes('render')) { seen = true; told(o, 'shown'); } } catch {} };
+  window.addEventListener('message', drawn);
+  try { await new Promise((done, stop) => {
     const z = new Razorpay({key: LIVE.key, order_id: o.orderId, amount: o.amount * 100, currency: 'INR', name: 'SahiKaam', description: 'Ghar kharch report', prefill: {contact: '+91' + phone($('mob').value)}, theme: {color: '#d63c06'},
-      handler: async r => { try { await post('/api/checkout/verify-guest', r); ok(mine); } catch (e) { if (await isPaid(o.id, o.token)) ok(mine); else fail('err3', T.e_paid); } done(); }, modal: {ondismiss: async () => { if (await isPaid(o.id, o.token)) ok(mine); done(); }}});
-    z.on('payment.failed', () => fail('err3', T.e_pay)); z.open();
-  });
+      handler: async r => { try { await post('/api/checkout/verify-guest', r); ok(mine); } catch (e) { if (await isPaid(o.id, o.token)) ok(mine); else fail('err3', T.e_paid); } done(); }, modal: {ondismiss: async () => { told(o, 'closed'); if (await isPaid(o.id, o.token)) ok(mine); done(); }}});
+    z.on('payment.failed', r => { told(o, 'failed', r?.error); fail('err3', T.e_pay); }); told(o, 'asked'); z.open();
+  }); } catch (e) { told(o, 'blocked', {reason: window.Razorpay ? 'open_error' : 'not_loaded'}); throw e; } finally { window.removeEventListener('message', drawn); }
 }
 $('nopay').onclick = () => { $('mock').hidden = true; $('pay').hidden = false; };
 const link = o => `/api/ghar/report/${o.orderId}?t=${o.token}`;

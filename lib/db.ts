@@ -71,6 +71,10 @@ const MYSQL_SCHEMA = [
     id BIGINT PRIMARY KEY AUTO_INCREMENT, sid VARCHAR(22) NOT NULL, path VARCHAR(191) NOT NULL, utm TEXT, ref VARCHAR(191), device VARCHAR(10), created_at BIGINT NOT NULL, KEY visits_sid (sid), KEY visits_at (created_at)
   ) CHARACTER SET utf8mb4`,
   `CREATE TABLE IF NOT EXISTS sources (ref VARCHAR(36) PRIMARY KEY, utm TEXT NOT NULL, created_at BIGINT NOT NULL) CHARACTER SET utf8mb4`,
+  // What happened to the payment window of an order: asked, shown, closed, failed, blocked (lib/ghar/paySteps.ts). app = Facebook's or Instagram's own browser.
+  `CREATE TABLE IF NOT EXISTS pay_steps (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT, order_id VARCHAR(36) NOT NULL, step VARCHAR(10) NOT NULL, reason VARCHAR(60), detail VARCHAR(200), app VARCHAR(10), created_at BIGINT NOT NULL, KEY pay_steps_order (order_id)
+  ) CHARACTER SET utf8mb4`,
   // wa_sent: every follow-up message. id = the end of its payment button's address (app/ghar-pay), and what Meta's delivered / read notices bring back.
   // step: 1 = the budget, 2 = the question of the next day, 3 = the word 5 hours after an answer. wamid = WhatsApp's own id, which a press of a button names.
   `CREATE TABLE IF NOT EXISTS wa_sent (
