@@ -16,6 +16,8 @@ const env = (k: string) => (process.env[k] || "").trim();
 export const waReady = () => Boolean(env("WHATSAPP_TOKEN") && env("WHATSAPP_PHONE_ID") && env("WHATSAPP_APP_SECRET"));
 export const chatOn = () => waReady() && env("WHATSAPP_CHAT") === "1";
 export const followOn = () => waReady() && env("WHATSAPP_FOLLOWUP") === "1";
+/** Only the numbers in WHATSAPP_ONLY get anything. */
+export const testing = () => Boolean(env("WHATSAPP_ONLY"));
 export const allowed = (who: string) => { const l = env("WHATSAPP_ONLY"); return !l || l.split(",").map((s) => s.trim()).includes(who); };
 
 /** Meta asks for this word once, when the address is registered. Made from APP_SECRET, so nobody has to keep it. */

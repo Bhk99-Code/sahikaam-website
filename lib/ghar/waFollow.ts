@@ -1,8 +1,8 @@
 import "server-only";
 import crypto from "crypto";
 import { all, one, run } from "@/lib/db";
-import { SITE_URL } from "@/lib/env";
-import { allowed, followOn, inTurn, type Out, stopped, waReady, waSend } from "@/lib/whatsapp";
+import { ADMIN_EMAILS, SITE_URL } from "@/lib/env";
+import { allowed, followOn, inTurn, type Out, ourNumber, stopped, testing, waReady, waSend } from "@/lib/whatsapp";
 import { confirmGharOrder } from "./confirm";
 import { GHAR_PRICE, GHAR_SLUG } from "./server";
 import { greeting, nameOf } from "./waName";
@@ -37,12 +37,56 @@ export function startChain(mobile: string, leadId: string, line: string | null, 
     const now = Date.now(), had = await one<{ step: number; ended: string | null; created_at: number }>("SELECT step, ended, created_at FROM wa_chain WHERE mobile = ?", [mobile]);
     if (had) {
       // Answers changed before the first message went: it carries the newest budget. Otherwise one chain in 90 days.
-      if (!had.ended && Number(had.step) === 0) { await run("UPDATE wa_chain SET lead_id = ? WHERE mobile = ? AND step = 0", [leadId, mobile]); return; }
+      if (!had.ended && Number(had.step) === 0) {
+        await run("UPDATE wa_chain SET lead_id = ? WHERE mobile = ? AND step = 0", [leadId, mobile]);
+        // Waiting for a place among the held-back ones (catchUp), and here again just now: like a new one.
+        await run("UPDATE wa_chain SET next_at = ?, created_at = ? WHERE mobile = ? AND step = 0 AND next_at > ?", [now + firstWait(), now, mobile, now + firstWait()]);
+        return;
+      }
       if (!had.ended || now - Number(had.created_at) < 90 * DAY) return;
       await run("DELETE FROM wa_chain WHERE mobile = ?", [mobile]);
     }
     await run("INSERT INTO wa_chain (mobile, lead_id, step, next_at, ended, created_at) VALUES (?, ?, 0, ?, NULL, ?)", [mobile, leadId, now + firstWait(), now]);
   })().catch(() => console.error("wa chain not started"));
+}
+
+/**
+ * While WHATSAPP_ONLY was set, everybody else's messages were held back (ended "test"). When it is opened for customers, they get their place:
+ * the same messages from the first one on, newest estimate first, one every 6 minutes between 10 and 7. That is about 90 a day, and with their second message the next day still under the
+ * 250 people a new number may write to. Numbers that got something during the test were ours.
+ */
+const EVERY = 6 * MIN, OLD = 14 * DAY;
+export async function catchUp(): Promise<number> {
+  if (!followOn() || testing()) return 0;
+  const now = Date.now(), ours = "+" + (await ourNumber());
+  const rows = await all<{ mobile: string; ended: string | null }>(`SELECT l.mobile, MAX(c.ended) AS ended FROM house_leads l LEFT JOIN wa_chain c ON c.mobile = l.mobile
+    WHERE l.wa_line IS NOT NULL AND l.lang = 'hi' AND l.parent_id IS NULL AND (l.source IS NULL OR l.source NOT IN ('again', 'whatsapp')) AND l.created_at > ? AND l.created_at < ?
+      AND (c.mobile IS NULL OR c.ended = 'test')
+      AND NOT EXISTS (SELECT 1 FROM wa_stops s WHERE s.who = l.mobile) AND NOT EXISTS (SELECT 1 FROM wa_chats t WHERE t.who = l.mobile) AND NOT EXISTS (SELECT 1 FROM wa_sent w WHERE w.mobile = l.mobile)
+      AND NOT EXISTS (SELECT 1 FROM house_leads k JOIN orders o ON o.id = k.order_id WHERE k.mobile = l.mobile AND o.status = 'paid')
+    GROUP BY l.mobile ORDER BY MAX(l.created_at) DESC`, [now - OLD, now - MIN]);
+  const owners = ADMIN_EMAILS.length ? await all<{ phone: string | null; whatsapp: string | null }>(`SELECT phone, whatsapp FROM users WHERE LOWER(email) IN (${ADMIN_EMAILS.map(() => "?").join(", ")})`, ADMIN_EMAILS) : [];
+  const tail = (s: string | null) => (s ?? "").replace(/\D/g, "").slice(-10), skip = new Set([tail(ours), ...owners.flatMap((o) => [tail(o.phone), tail(o.whatsapp)])].filter(Boolean));
+  // The next place comes after everybody already waiting for one, also when the site starts again in between.
+  const last = await one<{ t: number | null }>("SELECT MAX(next_at) AS t FROM wa_chain WHERE ended IS NULL AND step = 0");
+  let at = Math.max(now + 5 * MIN, Number(last?.t ?? 0)), n = 0;
+  for (const r of rows) {
+    if (skip.has(tail(r.mobile)) || /^(\d)\1{9}$|^9876543210$/.test(tail(r.mobile))) continue;
+    const lead = await one<{ id: string }>("SELECT id FROM house_leads WHERE mobile = ? AND wa_line IS NOT NULL AND lang = 'hi' AND parent_id IS NULL AND (source IS NULL OR source NOT IN ('again', 'whatsapp')) ORDER BY created_at DESC LIMIT 1", [r.mobile]);
+    if (!lead) continue;
+    at = daytime(at + EVERY);
+    if (r.ended) { if (!(await run("UPDATE wa_chain SET lead_id = ?, step = 0, next_at = ?, ended = NULL, created_at = ? WHERE mobile = ? AND ended = 'test'", [lead.id, at, now, r.mobile])).changes) continue; }
+    else if (!(await run("INSERT INTO wa_chain (mobile, lead_id, step, next_at, ended, created_at) VALUES (?, ?, 0, ?, NULL, ?)", [r.mobile, lead.id, at, now]).catch(() => null))) continue;
+    n++;
+  }
+  if (n) console.log(`wa follow-up: ${n} held-back people get their place`);
+  return n;
+}
+/** Once after every start of the site is enough: whoever fills the form later gets a place at once. */
+async function catchUpOnce() {
+  const g = globalThis as any;
+  if (g.__waCaught || !followOn() || testing()) return;
+  await catchUp(); g.__waCaught = true;
 }
 
 export const payUrl = (id: string) => `${SITE_URL}/ghar-pay/${id}`;
@@ -96,7 +140,8 @@ export async function sendDue() {
     if (await bought(r.mobile)) { await end("bought"); continue; }
     // Switched off or broken for a while: a message that comes hours late only surprises people.
     if (now - Number(r.next_at) > (step ? DAY : 3 * HOUR)) { await end("late"); continue; }
-    if (step && daytime(now) !== now) { await run("UPDATE wa_chain SET next_at = ? WHERE mobile = ? AND step = ?", [daytime(now), r.mobile, step]); continue; }
+    // A held-back one waits for the day as well. Whoever filled the form just now gets the first message at any hour.
+    if ((step || Number(r.next_at) - Number(r.created_at) > firstWait() + MIN) && daytime(now) !== now) { await run("UPDATE wa_chain SET next_at = ? WHERE mobile = ? AND step = ?", [daytime(now), r.mobile, step]); continue; }
     if (step) {
       if ((await chatOf(r.mobile)).work) { await end("answered"); continue; }
       const later = await holdUntil(r.mobile, now);
@@ -143,7 +188,7 @@ export async function tick() {
   const g = globalThis as any;
   if (g.__waBusy) return; g.__waBusy = true;
   try {
-    await sendDue(); await sendNudges(); await lookAtSales();
+    await catchUpOnce(); await sendDue(); await sendNudges(); await lookAtSales();
     await run("DELETE FROM wa_seen WHERE seen_at < ?", [Date.now() - 9 * DAY]);
     await run("DELETE FROM wa_chats WHERE updated_at < ?", [Date.now() - 180 * DAY]);
     await run("DELETE FROM wa_forms WHERE made_at < ?", [Date.now() - 180 * DAY]);
