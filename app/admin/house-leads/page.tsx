@@ -55,7 +55,7 @@ export default async function HouseLeadsPage({ searchParams }: { searchParams: {
             <p className="text-[14px] text-cream-2">{[l.city, l.plot, l.floors, l.beds].filter(Boolean).join(" · ")}</p>
             <p className="mt-1 text-[15px] font-semibold text-cream">{l.total ? <>Total in the report: {l.total}{l.area && <span className="font-normal text-fog"> · {l.area}</span>}</> : <>₹{lakh(l.low)} to {lakh(l.high)} lakh</>}</p>
             <p className="mt-1 text-[13px] text-fog">
-              {when(l.created_at)}{l.extras ? ` · ${l.extras} extra${l.extras > 1 ? "s" : ""} picked` : ""}{l.books ? " · with the 7 books" : ""}
+              {when(l.created_at)}{l.extras ? ` · ${l.extras} extra${l.extras > 1 ? "s" : ""} picked` : ""}{l.books ? " · with the 7 books" : ""}{l.whatsapp ? " · from WhatsApp" : ""}
               {l.paid != null && l.order_id && <> · <Link href={`/admin/orders/${l.order_id}`} className="font-semibold text-saffron-500">Order</Link></>}
             </p>
             {l.paid != null && l.order_id && (l.kept

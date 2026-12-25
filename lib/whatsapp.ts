@@ -1,0 +1,115 @@
+import "server-only";
+import crypto from "crypto";
+import { one, run } from "./db";
+
+/**
+ * WhatsApp through Meta's own Cloud API. Off until WHATSAPP_TOKEN, WHATSAPP_PHONE_ID and WHATSAPP_APP_SECRET are set.
+ *   WHATSAPP_CHAT=1      answers people who write to us (lib/ghar/waChat.ts)
+ *   WHATSAPP_FOLLOWUP=1  the two messages to people who gave their number under the WhatsApp line and did not buy (lib/ghar/waFollow.ts)
+ *   WHATSAPP_FIRST_MINUTES=5, WHATSAPP_LAST_HOURS=24   when those two go
+ *   WHATSAPP_ONLY=+91…   while testing: nobody but these numbers gets anything (comma separated)
+ *   WHATSAPP_FORWARD_URL a second place that gets Meta's notices as they came, e.g. the dashboard's inbox
+ * Meta's error text can repeat a token or a number, so only error numbers are logged.
+ */
+const API = "https://graph.facebook.com/v26.0";
+const env = (k: string) => (process.env[k] || "").trim();
+export const waReady = () => Boolean(env("WHATSAPP_TOKEN") && env("WHATSAPP_PHONE_ID") && env("WHATSAPP_APP_SECRET"));
+export const chatOn = () => waReady() && env("WHATSAPP_CHAT") === "1";
+export const followOn = () => waReady() && env("WHATSAPP_FOLLOWUP") === "1";
+export const allowed = (who: string) => { const l = env("WHATSAPP_ONLY"); return !l || l.split(",").map((s) => s.trim()).includes(who); };
+
+/** Meta asks for this word once, when the address is registered. Made from APP_SECRET, so nobody has to keep it. */
+export const verifyWord = () => crypto.createHmac("sha256", env("APP_SECRET") || "local").update("whatsapp-verify").digest("hex").slice(0, 32);
+
+export function signedByMeta(raw: string, header: string | null) {
+  const secret = env("WHATSAPP_APP_SECRET");
+  if (!secret || !header) return false;
+  const a = Buffer.from("sha256=" + crypto.createHmac("sha256", secret).update(raw).digest("hex")), b = Buffer.from(header);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+/** What our code says; toMeta() puts it in Meta's shape and inside Meta's limits. */
+export type Out =
+  | { text: string }
+  | { body: string; buttons: [id: string, title: string][]; footer?: string }
+  | { body: string; open: string; rows: [id: string, title: string, more?: string][]; footer?: string }
+  | { body: string; link: string; url: string; footer?: string }
+  | { file: string; name: string; caption?: string } // file = Meta's media id
+  | { template: string; vars: string[]; file?: { id: string; name: string }; replies: string[] }; // replies = what each button brings back
+
+const cut = (s: string, n: number) => { const c = [...s]; return c.length > n ? c.slice(0, n - 1).join("") + "…" : s; };
+
+export function toMeta(o: Out): Record<string, unknown> {
+  const inter = (type: string, action: unknown, b: { body: string; footer?: string }) => ({ type: "interactive", interactive: { type, body: { text: b.body }, ...(b.footer ? { footer: { text: cut(b.footer, 60) } } : {}), action } });
+  if ("text" in o) return { type: "text", text: { body: o.text, preview_url: false } };
+  if ("buttons" in o) return inter("button", { buttons: o.buttons.slice(0, 3).map(([id, t]) => ({ type: "reply", reply: { id, title: cut(t, 20) } })) }, o);
+  if ("rows" in o) return inter("list", { button: cut(o.open, 20), sections: [{ rows: o.rows.slice(0, 10).map(([id, t, d]) => ({ id, title: cut(t, 24), ...(d ? { description: cut(d, 72) } : {}) })) }] }, o);
+  if ("link" in o) return inter("cta_url", { name: "cta_url", parameters: { display_text: cut(o.link, 20), url: o.url } }, o);
+  if (!("template" in o)) return { type: "document", document: { id: o.file, filename: o.name, ...(o.caption ? { caption: o.caption } : {}) } };
+  const components: unknown[] = [
+    ...(o.file ? [{ type: "header", parameters: [{ type: "document", document: { id: o.file.id, filename: o.file.name } }] }] : []),
+    { type: "body", parameters: o.vars.map((text) => ({ type: "text", text })) },
+    ...o.replies.map((payload, i) => ({ type: "button", sub_type: "quick_reply", index: String(i), parameters: [{ type: "payload", payload }] })),
+  ];
+  return { type: "template", template: { name: o.template, language: { code: "hi" }, components } };
+}
+
+/** who = "+91…" or, for someone who hides the number, WhatsApp's own id for them ("IN.123…"). A timeout is not tried again: it may have gone. */
+export async function waSend(who: string, o: Out, waits = [0, 2_000, 8_000]): Promise<{ ok: boolean; code?: string }> {
+  if (!waReady() || !allowed(who)) return { ok: false, code: "off" };
+  const body = JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", ...(who.startsWith("+") ? { to: who } : { recipient: who }), ...toMeta(o) });
+  let code = "";
+  for (const ms of waits) {
+    if (ms) await new Promise((r) => setTimeout(r, ms));
+    try {
+      const res = await fetch(`${API}/${env("WHATSAPP_PHONE_ID")}/messages`, { method: "POST", headers: { Authorization: `Bearer ${env("WHATSAPP_TOKEN")}`, "Content-Type": "application/json" }, body, cache: "no-store", signal: AbortSignal.timeout(15_000) });
+      if (res.ok) return { ok: true };
+      code = String((await res.json().catch(() => null))?.error?.code ?? res.status).replace(/\D/g, "");
+      console.error(`whatsapp not sent: http ${res.status} code ${code}`);
+      if (res.status !== 429 && res.status < 500 && !["4", "80007", "130429", "131056"].includes(code)) break;
+    } catch { console.error("whatsapp: no answer"); return { ok: false, code: "timeout" }; }
+  }
+  return { ok: false, code };
+}
+
+/** Puts a PDF with Meta and gives back its id. Null when it did not work. */
+export async function waUpload(pdf: ArrayBuffer | Buffer, name: string): Promise<string | null> {
+  if (!waReady()) return null;
+  const form = new FormData();
+  form.set("messaging_product", "whatsapp"); form.set("type", "application/pdf");
+  form.set("file", new Blob([new Uint8Array(pdf as ArrayBuffer)], { type: "application/pdf" }), name);
+  try {
+    const res = await fetch(`${API}/${env("WHATSAPP_PHONE_ID")}/media`, { method: "POST", headers: { Authorization: `Bearer ${env("WHATSAPP_TOKEN")}` }, body: form, signal: AbortSignal.timeout(60_000) });
+    if (res.ok) return String((await res.json()).id || "") || null;
+    console.error(`whatsapp upload: http ${res.status}`);
+  } catch { console.error("whatsapp upload: no answer"); }
+  return null;
+}
+
+/** Meta's notice, passed on byte for byte with its signature. It must never slow down or break our own work. */
+export function forward(raw: string, signature: string | null) {
+  const url = env("WHATSAPP_FORWARD_URL");
+  if (!url || !signature) return;
+  void fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "x-hub-signature-256": signature }, body: raw, signal: AbortSignal.timeout(10_000) }).then((r) => { if (!r.ok) console.error("whatsapp forward", r.status); }, () => console.error("whatsapp forward: no answer"));
+}
+
+/** Meta may bring the same message again for up to 7 days. True only the first time. */
+export async function firstTime(id: string) {
+  const key = crypto.createHash("sha256").update(id).digest("hex");
+  if (await one("SELECT id FROM wa_seen WHERE id = ?", [key])) return false;
+  try { await run("INSERT INTO wa_seen (id, seen_at) VALUES (?, ?)", [key, Date.now()]); return true; }
+  catch { return false; } // the same message on another thread got there first
+}
+export const forgetSeen = (id: string) => run("DELETE FROM wa_seen WHERE id = ?", [crypto.createHash("sha256").update(id).digest("hex")]);
+
+const STOP = new Set(["stop", "stop please", "unsubscribe", "stop it", "band", "band karo", "band kar do", "band kijiye", "बंद", "बंद करो", "बंद करें", "बंद कर दो", "बंद करिए", "बंद कीजिए", "संदेश बंद करें", "संदेश बंद करो", "मैसेज बंद करो", "मैसेज मत भेजो", "मत भेजो", "message band karo", "msg band karo", "mat bhejo", "रोको", "स्टॉप"]);
+/** These mean stop too, but not when they answer a question of ours ("कितनी कार?" "नहीं चाहिए"). */
+const NO = new Set(["नहीं चाहिए", "nahi chahiye", "nahin chahiye", "not interested"]);
+export const isStop = (t: string, asked = false) => { const w = t.normalize("NFC").toLowerCase().replace(/[.!।,"'*_]/g, " ").replace(/\s+/g, " ").trim(); return STOP.has(w) || (!asked && NO.has(w)); };
+
+/** The block list. A stop holds for the number for good: we never write first to it again, whatever form is filled later. */
+export async function stopFor(who: string) {
+  await run("INSERT INTO wa_stops (who, stopped_at) VALUES (?, ?)", [who, Date.now()]).catch(() => {});
+  await run("UPDATE wa_chain SET ended = 'stop', next_at = NULL WHERE mobile = ? AND ended IS NULL", [who]);
+}
+export const stopped = async (who: string) => Boolean(await one("SELECT who FROM wa_stops WHERE who = ?", [who]));

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { verifyWebhookSignature } from "@/lib/razorpay";
 import { markPaidAndGrant } from "@/lib/grant";
+import { lookNow } from "@/lib/ghar/waSale";
 
 /**
  * Razorpay Dashboard > Webhooks > Add:
@@ -20,7 +21,11 @@ export async function POST(req: Request) {
   if (event.event === "payment.captured" || event.event === "order.paid") {
     const payment = event.payload?.payment?.entity;
     const orderId = payment?.order_id || event.payload?.order?.entity?.id;
-    if (orderId && payment?.currency === "INR") await markPaidAndGrant(orderId, payment.id ?? null, Number(payment.amount));
+    if (orderId && payment?.currency === "INR") {
+      const r = await markPaidAndGrant(orderId, payment.id ?? null, Number(payment.amount));
+      // A payment link paid from a WhatsApp chat comes with an order number we never saw: ask Razorpay about the open links.
+      if (!r.ok && r.reason === "order not found") lookNow();
+    }
   }
   return NextResponse.json({ ok: true });
 }
