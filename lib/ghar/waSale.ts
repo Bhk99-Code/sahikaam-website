@@ -12,7 +12,7 @@ import { confirmGharOrder } from "./confirm";
 import { docPath, GHAR_DOCS, GHAR_PRICE, GHAR_SLUG, reportPage, toPdf, withName, withPicture } from "./server";
 
 /**
- * The report sold and delivered inside a WhatsApp chat. Nothing is asked before the payment, not even a name.
+ * The full report sold and delivered inside a WhatsApp chat. Nothing is asked before the payment, not even a name.
  * A report bought on the site comes here too (waPaid.ts), so that it also arrives on WhatsApp.
  * Outside 24 hours after the customer's last word WhatsApp lets us send only approved templates. Who pays then gets the report in the
  * template sk_report_ready, and the four papers when they press its button. Should that not work, the report is on the page after
@@ -31,7 +31,7 @@ export async function windowOpen(who: string) {
   try { return Date.now() - Number(JSON.parse((await one<{ state: string }>("SELECT state FROM wa_chats WHERE who = ?", [who]))?.state ?? "{}").heard ?? 0) < 23.5 * 3600_000; } catch { return false; }
 }
 
-/** A link to pay for one saved budget. "paid" when this very budget was already bought. */
+/** A link to pay for the full report of one saved budget. "paid" when this very budget was already bought. */
 export async function startSale(who: string, mobile: string, leadId: string, name: string | null): Promise<{ url: string } | { paid: string } | null> {
   if (!isRazorpayConfigured) return null;
   const lead = await one<{ id: string; answers: string; order_id: string | null }>("SELECT id, answers, order_id FROM house_leads WHERE id = ?", [leadId]);

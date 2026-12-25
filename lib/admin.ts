@@ -2,7 +2,7 @@ import "server-only";
 import { notFound, redirect } from "next/navigation";
 import { all, one, run } from "./db";
 import { findProduct } from "./data";
-import { GHAR_PRICE, GHAR_SLUG } from "./ghar/server";
+import { GHAR_PRICE, GHAR_SLUG, SHORT_SLUG } from "./ghar/server";
 import { getUser, normalizeEmail, normalizePhone, type User } from "./auth";
 import { ADMIN_EMAILS } from "./env";
 
@@ -24,7 +24,7 @@ export async function requireAdmin() {
 }
 
 /** The house-cost report is sold from its own page and is not in the product list, so its name is given here. */
-export const productTitle = (slug: string) => (slug === GHAR_SLUG ? "House cost report" : findProduct(slug)?.title ?? slug);
+export const productTitle = (slug: string) => (slug === GHAR_SLUG ? "House cost report" : slug === SHORT_SLUG ? "Short house report (structure)" : findProduct(slug)?.title ?? slug);
 export const orderTitle = (o: { product_slug: string; addon_slug?: string | null }) => productTitle(o.product_slug) + (o.addon_slug ? ` + ${productTitle(o.addon_slug)}` : "");
 
 export type AdminUser = User & {

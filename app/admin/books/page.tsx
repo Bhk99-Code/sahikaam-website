@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import fs from "fs";
 import { requireAdmin } from "@/lib/admin";
 import { booksOffer } from "@/lib/ghar/books";
-import { GHAR_PRICE, gharReady } from "@/lib/ghar/server";
+import { GHAR_PRICE, gharReady, SHORT_PRICE } from "@/lib/ghar/server";
 import { productsReadPath } from "@/lib/storage";
 import { inr } from "@/lib/format";
 import { categoryMap } from "@/lib/categories";
@@ -54,7 +54,7 @@ export default async function AdminProducts({ searchParams }: { searchParams: { 
           <div className="card flex flex-wrap items-center gap-3 p-3">
             <div className="min-w-0 flex-1 basis-56">
               <p className="font-semibold text-cream">House cost report</p>
-              <p className="text-[12px] text-fog">Calculator report · {inr(GHAR_PRICE)}{offer ? ` · with the 7 home books ${inr(GHAR_PRICE + offer.price)}` : ""} · the {inr(GHAR_PRICE)} price is set in the website code</p>
+              <p className="text-[12px] text-fog">Calculator report · full {inr(GHAR_PRICE)} · structure only {inr(SHORT_PRICE)}{offer ? ` · with the 7 home books ${inr(GHAR_PRICE + offer.price)}` : ""} · prices are set in the website code</p>
             </div>
             <span className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${reportLive ? "bg-mint/10 text-mint" : "bg-ink/[0.07] text-fog"}`}>{reportLive ? "Visible" : "Hidden"}</span>
             <Link href="/admin/house-leads?show=bought" className="btn-primary h-9 px-3 text-[13px]">Reports given</Link>

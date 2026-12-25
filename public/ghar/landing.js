@@ -4,6 +4,8 @@ const nf = n => Math.round(n).toLocaleString('en-IN'), esc = s => String(s).repl
 /* window.GHAR = {key} on the real site: answers go to the server. Without it this is the sample, worked out in the browser. */
 const LIVE = window.GHAR;
 let L = 'hi', B, SAVE, book, REN, RCSS, Q = null, full = null, order = null, view = 'form', step = 1;
+/* which report is being bought: the full one, or the short one with the structure's materials only. The long page has no such choice. */
+let kind = 'full'; const NAMES = {full: 'ghar-kharch-report', short: 'ghar-dhancha-report'}, kindOf = short => short ? 'short' : 'full';
 let A = {city: '', w: 0, l: 0, floors: 2, beds: 3, cars: 1, balconies: 1, extra: 1, size: 1, wall: 1, extras: []};
 const t = w => w[L === 'hi' ? 0 : 1], lakhWord = () => L === 'hi' ? 'लाख' : 'lakh', crWord = () => L === 'hi' ? 'करोड़' : 'crore';
 /* money as people say it: half lakhs, or crore with two places */
@@ -71,7 +73,7 @@ function draw(){
   $('g-mod').innerHTML = T.mods.map((w, i) => `<label><input type="radio" name="mod" id="mod-${i}" value="${i}"${A.extras.includes('modUp') === !!i ? ' checked' : ''}><span>${t(w)}</span></label>`).join('');
   $('docs').innerHTML = T.docs.map(d => `<button type="button" class="btn" disabled><span>${t(d)}</span><span>PDF</span></button>`).join('') + `<p class="s" id="docn"${LIVE && !(B.docs || []).some(Boolean) ? ' hidden' : ''}>${t(T.docn)}</p>`;
   $('f1t').textContent = t(T.f1t); $('f2t').textContent = t(T.f2t);
-  sheet(); slabs(); steps(); answer(); live();
+  sheet(); slabs(); steps(); answer(); live(); compare(); choice();
 }
 function steps(){
   each('[data-step]', e => e.hidden = +e.dataset.step !== step);
@@ -106,6 +108,17 @@ function answer(){
   if (!c) $('fit').textContent = Q.noWall ? t(T.nowall) : '';
   if (c) $('fit').textContent = t(T.chg([c.floors != null && t(T.c_floors(c.floors)), c.beds != null && t(T.c_beds(c.beds)), c.cars != null && t(T.c_cars(c.cars)), c.master && t(T.c_rooms), c.tight && t(T.c_tight), c.open != null && t(T.c_open(Math.round(c.open * 100)))].filter(Boolean).join(', ')));
 }
+/* free, short and full side by side */
+function compare(){
+  if (!$('cmp')) return; const has = LIVE ? (B.docs || []).filter(Boolean).length === 4 : true, mark = (v, on) => `<td${on ? ' class="on"' : ''}><i class="${v ? 'y' : 'n'}" role="img" aria-label="${t(v ? T.yes : T.no)}"></i></td>`;
+  $('cmp').innerHTML = T.cmp.slice(0, has ? undefined : -1).map(([n, ...v]) => `<tr><th scope="row">${t(n)}</th>${v.map((x, i) => mark(x, i === 2)).join('')}</tr>`).join(''); $('o_docs').hidden = !has;
+}
+/* a text that follows the choice: kept in the two places the language button reads */
+const put = (key, [hi, en]) => { EN[key] = en; each(`[data-t="${key}"]`, e => { e._hi = hi; e.textContent = L === 'hi' ? hi : en; }); };
+function choice(k = kind){
+  if (!$('payshort')) return; kind = k;
+  put('m_t', T.mock(PRICE[kind])); if ($('done').hidden) put('d_ok', T.got(PRICE[kind]));
+}
 function slabs(){
   const on = Q && view === 'answer' ? Q.slab : -1, k = v => v / 1e5;
   $('slab').innerHTML = `<li class="h">${T.slabh.map(h => `<span>${t(h)}</span>`).join('')}</li>` + SAVE.slabs.map((s, i) => `<li${i === on ? ' class="on"' : ''}><span>${t(!s.from ? T.under(k(s.to)) : s.to ? T.band(k(s.from), k(s.to)) : T.over(k(s.from)))}</span><b>${t(T.band(k(s.save[0]), k(s.save[1])))}</b></li>`).join('');
@@ -113,6 +126,7 @@ function slabs(){
 /* The list over the pay button: four counts of this house are open, the rest are names. The bars and locks stand for figures that never reach this page. */
 const LOCK = () => `<svg viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="${t(T.locked)}"><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="7" width="10" height="7" rx="1.6" fill="currentColor"/></svg>`;
 function sheet(){
+  if (!$('sheet')) return;
   const c = view === 'answer' && Q ? Q.counts : null, v = c && [c.cement, c.steel, c.wire.reduce((a, b) => a + b, 0), c.tile];
   $('sheet').innerHTML = T.open.map((n, i) => `<li${c ? ' class="has"' : ''}><span>${t(n)}<small>${t(c && i === 2 ? T.wires(...c.wire) : T.opens[i])}</small></span>${c ? `<b>${t(T.cnt[i](nf(v[i])))}</b>` : '<u></u>'}${LOCK()}</li>`).join('') + T.lock.map(n => `<li><span>${t(n)}</span><u></u>${LOCK()}</li>`).join('');
   $('lines').hidden = !c; $('lines').textContent = c ? t(T.lines(c.lines)) : '';
@@ -162,7 +176,7 @@ async function ask(mobile, ev){
   const r = await fetch('/api/ghar/estimate', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({a: A, mobile, name: mobile ? $('nm').value.trim() : undefined, lang: L, ev, wa: mobile && $('waline') ? L + '-2' : undefined})});
   if (!r.ok) throw Error('estimate ' + r.status); return r.json();
 }
-const busy = async (b, f, err) => { b.disabled = true; try { await f(); } catch (e) { console.error(e); fail(err, e.say || T.e_net); } b.disabled = false; };
+const busy = async (b, f, err) => { const l = [b].flat().filter(Boolean), off = v => l.forEach(x => x.disabled = v); off(true); try { await f(); } catch (e) { console.error(e); fail(err, e.say || T.e_net); } off(false); };
 $('form').addEventListener('submit', async e => {
   e.preventDefault();
   if (step === 1) { settle(); if (!A.city) { $('city').focus(); return fail('err', T.e_city); } const ok = v => v >= 10 && v <= 200; if (!ok(A.w) || !ok(A.l)) return fail('err', T.e_plot); if (A.w * A.l < 200) return fail('err', T.e_small); }
@@ -184,36 +198,37 @@ $('gate').addEventListener('submit', async e => {
 });
 $('pay').addEventListener('submit', e => {
   e.preventDefault();
-  fail('err3'); track('InitiateCheckout', {content_name: 'ghar-kharch-report', value: window.GHAR_EXT?.total() ?? 199, currency: 'INR'});
-  if (LIVE) busy($('paybtn'), () => pay(), 'err3'); else { $('pay').hidden = true; $('mock').hidden = false; }
+  if ($('payshort')) choice(e.submitter === $('payshort') ? 'short' : 'full');
+  fail('err3'); track('InitiateCheckout', {content_name: NAMES[kind], value: window.GHAR_EXT?.total() ?? PRICE[kind], currency: 'INR'});
+  if (LIVE) busy([$('paybtn'), $('payshort')], () => pay(), 'err3'); else { $('pay').hidden = true; $('mock').hidden = false; }
 });
-const post = async (u, b) => { const r = await fetch(u, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); if (!r.ok) throw Error(u + ' ' + r.status); return r.json(); };
+const post = async (u, b) => { const r = await fetch(u, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); if (!r.ok) throw Object.assign(Error(u + ' ' + r.status), r.status === 409 ? {say: T.e_have} : {}); return r.json(); };
 /* tells the server how far the payment window got, so the owner can see where buyers stop; it never waits and never stops a payment */
 const told = (o, s, e) => { try { fetch('/api/ghar/pay-step', {method: 'POST', keepalive: true, headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: o.id, t: o.token, s, r: e?.reason, d: e?.description})}).catch(() => {}); } catch {} };
 /* Facebook's and Instagram's own browsers, and other apps' built-in ones: Razorpay's window may not appear there, so the payment gets a page of its own */
 const INAPP = /FBAN|FBAV|FB_IAB|Instagram|; wv\)/i.test(navigator.userAgent);
 /* the line above the pay button after an unfinished payment, and the way out when no window shows */
 const line = document.createElement('p'), whole = document.createElement('button'); line.className = 's'; line.id = 'again'; line.setAttribute('role', 'status'); line.hidden = whole.hidden = true; line.style.marginBottom = '12px';
-whole.type = 'button'; whole.id = 'whole'; whole.className = 'link'; $('paybtn').before(line); $('paybtn').after(whole);
+whole.type = 'button'; whole.id = 'whole'; whole.className = 'link'; $('paybtn').before(line); ($('payshort') || $('paybtn')).after(whole);
 let said = null; const tell = w => { said = w; line.hidden = !w; line.textContent = w ? t(w) : ''; whole.textContent = t(T.whole); };
 whole.onclick = () => { fail('err3'); busy(whole, () => pay(true), 'err3'); };
 /* what is needed to stand here again after Razorpay's page. Only in this tab, and gone once it is paid. */
 const HOLD = 'ghar-pay', held = () => { try { const h = JSON.parse(sessionStorage.getItem(HOLD)); return h && h.Q && Date.now() - h.at < 6 * 36e5 ? h : null; } catch (e) { return null; } };
 const drop = () => { try { sessionStorage.removeItem(HOLD); } catch (e) { /* storage is off */ } };
-const hold = o => { try { sessionStorage.setItem(HOLD, JSON.stringify({at: Date.now(), out: 1, Q, A, L, nm: $('nm').value.trim(), mob: $('mob').value, bm: $('bm')?.value, o: {id: o.id, token: o.token, amount: o.amount}})); return true; } catch (e) { return false; } };
-const won = o => { drop(); tell(null); whole.hidden = true; order = {orderId: o.id, token: o.token}; sold(o.id, o.amount); finish(); };
+const hold = o => { try { sessionStorage.setItem(HOLD, JSON.stringify({at: Date.now(), out: 1, Q, A, L, nm: $('nm').value.trim(), mob: $('mob').value, bm: $('bm')?.value, kind, o: {id: o.id, token: o.token, amount: o.amount, short: o.short}})); return true; } catch (e) { return false; } };
+const won = o => { drop(); tell(null); whole.hidden = true; order = {orderId: o.id, token: o.token, amount: o.amount, short: o.short}; sold(o.id, o.amount, o.short); finish(); };
 /* real payment: server makes the order, Razorpay takes the money, server checks its signature before the report opens */
 async function pay(page = INAPP || !window.Razorpay){
-  tell(null); const name = $('nm').value.trim(), long = !!window.GHAR_EXT, o = await (window.GHAR_EXT?.order ?? (b => post('/api/ghar/order', b)))({lead: Q.lead, name, lang: L, page, long});
+  tell(null); const name = $('nm').value.trim(), long = !!window.GHAR_EXT, o = await (window.GHAR_EXT?.order ?? (b => post(kind === 'short' ? '/api/ghar/order-short' : '/api/ghar/order', b)))({lead: Q.lead, name, lang: L, page, long});
   /* kept before the payment window opens: a UPI app can reload this page, and then the report is still found */
-  remember({id: o.id, t: o.token, name, v: o.amount}); const ok = () => won(o);
+  remember({id: o.id, t: o.token, name, v: o.amount, s: o.short}); const ok = () => won(o);
   if (o.url) { hold(o); told(o, 'asked', {reason: window.Razorpay ? 'full_page' : 'full_page_no_script'}); location.href = o.url; return new Promise(r => setTimeout(r, 8000)); }   // the button rests while the page changes
   /* Razorpay's window says "render" once it has drawn itself */
   let seen = false; const drawn = e => { try { if (seen || !/(^|\.)razorpay\.com$/.test(new URL(e.origin).hostname)) return; const m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if ([m?.event, m?.type, m?.action].includes('render')) { seen = true; told(o, 'shown'); } } catch {} };
   window.addEventListener('message', drawn); const slow = setTimeout(() => { if (!seen) whole.textContent = t(T.whole), whole.hidden = false; }, 7000);
   const left = () => { if (!$('done').hidden) return; tell(T.again); whole.hidden = false; };
   try { await new Promise((done, stop) => {
-    const z = new Razorpay({key: LIVE.key, order_id: o.orderId, amount: o.amount * 100, currency: 'INR', name: 'SahiKaam', description: 'Ghar kharch report', prefill: {contact: '+91' + phone($('mob').value)}, theme: {color: '#d63c06'}, config: {display: {language: L}},
+    const z = new Razorpay({key: LIVE.key, order_id: o.orderId, amount: o.amount * 100, currency: 'INR', name: 'SahiKaam', description: o.short ? 'Ghar ke dhanche ki report' : 'Ghar kharch report', prefill: {contact: '+91' + phone($('mob').value)}, theme: {color: '#d63c06'}, config: {display: {language: L}},
       handler: async r => { try { await post('/api/checkout/verify-guest', r); ok(); } catch (e) { if (await isPaid(o.id, o.token)) ok(); else fail('err3', T.e_paid); } done(); }, modal: {ondismiss: async () => { told(o, 'closed'); if (await isPaid(o.id, o.token)) ok(); else left(); done(); }}});
     z.on('payment.failed', r => { told(o, 'failed', r?.error); fail('err3', T.e_pay); }); told(o, 'asked'); z.open();
   }); } catch (e) { told(o, 'blocked', {reason: 'open_error'}); whole.hidden = false; throw e; } finally { clearTimeout(slow); window.removeEventListener('message', drawn); }
@@ -222,11 +237,12 @@ async function pay(page = INAPP || !window.Razorpay){
 async function back(h){
   const c = document.cookie.match(/(?:^|; )ghar_back=(paid|wait)\.([\w-]{36})\.([0-9a-f]{40})/); if (c) document.cookie = 'ghar_back=; Path=/; Max-Age=0';
   if (!c && !h) return;
-  const was = kept().find(k => k.id === (c ? c[2] : h.o.id)), o = c ? {id: c[2], token: c[3], amount: was?.v ?? 199} : h.o;
+  const was = kept().find(k => k.id === (c ? c[2] : h.o.id)), o = c ? {id: c[2], token: c[3], amount: was?.v ?? h?.o.amount, short: was?.s ?? h?.o.short} : h.o;
   const see = () => { $('buy').scrollIntoView({block: 'center'}); };
   if (c && !h) {   // another browser or tab: nothing of the estimate is here, but the report is
-    if (!was) remember({id: o.id, t: o.token, name: '', v: o.amount});
-    if (c[1] === 'paid' || await isPaid(o.id, o.token)) { sold(o.id, o.amount); setTimeout(() => location.replace(`/ghar-paid/${o.id}/${o.token}`), 700); }
+    const p = await isPaid(o.id, o.token), v = p.amount ?? o.amount, s = p.short ?? o.short;   // what was sold, and for how much, comes from the server
+    if (!was) remember({id: o.id, t: o.token, name: '', v, s});
+    if (c[1] === 'paid' || p) { if (v) sold(o.id, v, s); setTimeout(() => location.replace(`/ghar-paid/${o.id}/${o.token}`), 700); }
     return;
   }
   if (c && c[1] === 'paid') return won(o);
@@ -241,34 +257,38 @@ addEventListener('pageshow', e => { if (!e.persisted) return; const h = held(); 
 $('nopay').onclick = () => { $('mock').hidden = true; $('pay').hidden = false; };
 const link = o => `/api/ghar/report/${o.orderId}?t=${o.token}`;
 const finish = () => {
-  if (LIVE) { $('wa').disabled = false; $('wa').onclick = () => { location.href = 'https://wa.me/?text=' + encodeURIComponent(t(T.wat(location.origin + link(order)))); }; } else remember({A: {...A}, name: $('nm').value.trim()});
+  if (LIVE) { $('wa').disabled = false; $('wa').onclick = () => { location.href = 'https://wa.me/?text=' + encodeURIComponent(t(T.wat(location.origin + link(order)))); }; } else remember({A: {...A}, name: $('nm').value.trim(), s: order.short});
+  const short = !!order?.short; if ($('more')) { $('more').hidden = !short; put('d_ok', T.got(order?.amount ?? PRICE[kind])); } if ($('docs')) $('docs').hidden = short;
   if (LIVE) each('#docs button', (b, i) => { b.hidden = !B.docs[i]; b.disabled = false; b.onclick = () => { location.href = `${link(order)}&f=${i + 1}`; }; });
   $('pay').hidden = $('mock').hidden = true; $('done').hidden = false; $('stick').hidden = true; paid(); $('done').focus(); };
-$('paid').onclick = finish;
+$('paid').onclick = () => { order = {short: kind === 'short', amount: PRICE[kind]}; finish(); };
+/* the short report is bought and the full one is wanted too: the same form again */
+if ($('more')) $('more').onclick = () => { $('done').hidden = true; $('pay').hidden = $('stick').hidden = false; choice('full'); $('paybtn').focus(); };
 const paid = () => { $('d_h').textContent = t(T.dh($('nm').value.trim())); };
 /* the bought report, drawn in its own style box so it cannot disturb the page */
 let from = 0;
-$('open').onclick = () => { if (LIVE) location.href = link(order); else openSample(full, $('nm').value.trim(), cityName()); };
-function openSample(q, name, city){
+$('open').onclick = () => { if (LIVE) location.href = link(order); else openSample(full, $('nm').value.trim(), cityName(), order.short); };
+function openSample(q, name, city, short){
   const box = $('repbody'), root = box.shadowRoot || box.attachShadow({mode: 'open'});
-  root.innerHTML = `<style>${RCSS.replace(/:root/g, ':host').replace(/(^|\n)html\{[^}]*\}/g, '').replace(/(^|\n)body\{/g, '\n:host{display:block;')}</style>${reportBody(q, name, city, SAVE, REN, L)}`;
+  root.innerHTML = `<style>${RCSS.replace(/:root/g, ':host').replace(/(^|\n)html\{[^}]*\}/g, '').replace(/(^|\n)body\{/g, '\n:host{display:block;')}</style>${short ? shortBody(q, name, city, REN, L, 4) : reportBody(q, name, city, SAVE, REN, L)}`;
   from = scrollY; $('land').hidden = true; $('rep').hidden = false; scrollTo(0, 0); box.focus({preventScroll: true});
 }
 /* reports bought on this phone, newest first: found again after a reload. Kept only on the phone. */
 const kept = () => { try { return JSON.parse(localStorage.getItem('ghar') || '[]'); } catch (e) { return []; } };
 const remember = r => { try { localStorage.setItem('ghar', JSON.stringify([r, ...kept().filter(k => !r.id || k.id !== r.id)].slice(0, 5))); } catch (e) { /* storage is off: the link on WhatsApp still works */ } };
-const isPaid = async (id, t) => { try { return (await (await fetch(`/api/ghar/order?id=${id}&t=${t}`)).json()).paid === true; } catch (e) { return false; } };
+/* the server's word on an order: {paid, amount, short}, or false while it is not paid */
+const isPaid = (id, t) => (async () => { try { return (await (await fetch(`/api/ghar/order?id=${id}&t=${t}`)).json()); } catch (e) { return {}; } })().then(p => p.paid === true && p);
 /* the sale is told to the pixel once per order, also when a UPI app reloaded the page and it is found only on the next visit */
-const sold = (id, value) => { const l = kept(), r = l.find(k => k.id === id); if (r?.told) return; track('Purchase', {content_name: 'ghar-kharch-report', value, currency: 'INR'}, id); if (r) { r.told = 1; try { localStorage.setItem('ghar', JSON.stringify(l)); } catch (e) { /* storage is off */ } } };
+const sold = (id, value, short) => { const l = kept(), r = l.find(k => k.id === id); if (r?.told) return; track('Purchase', {content_name: NAMES[kindOf(short)], value, currency: 'INR'}, id); if (r) { r.told = 1; try { localStorage.setItem('ghar', JSON.stringify(l)); } catch (e) { /* storage is off */ } } };
 let bought = [];
-const mineBox = () => { $('mine').hidden = !bought.length; $('mine').innerHTML = `<b>${t(T.mine)}</b>` + bought.map((r, i) => `<button type="button" class="link" data-m="${i}">${esc(t(T.mineb(r.name)))}</button>`).join(''); };
-$('mine').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; const r = bought[b.dataset.m]; if (LIVE) location.href = link({orderId: r.id, token: r.t}); else openSample(quoteFor(book, r.A), r.name, cityLabel(r.A.city, L)); };
-const findBought = async () => { const l = kept(), on = LIVE ? await Promise.all(l.map(r => isPaid(r.id, r.t))) : l.map(r => !!r.A); bought = l.filter((r, i) => on[i]); if (LIVE) bought.forEach(r => sold(r.id, r.v ?? 499)); mineBox(); };
+const mineBox = () => { $('mine').hidden = !bought.length; $('mine').innerHTML = `<b>${t(T.mine)}</b>` + bought.map((r, i) => `<button type="button" class="link" data-m="${i}">${esc(t((r.s ? T.minesh : T.mineb)(r.name)))}</button>`).join(''); };
+$('mine').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; const r = bought[b.dataset.m]; if (LIVE) location.href = link({orderId: r.id, token: r.t}); else openSample(quoteFor(book, r.A), r.name, cityLabel(r.A.city, L), r.s); };
+const findBought = async () => { const l = kept(), on = LIVE ? await Promise.all(l.map(r => isPaid(r.id, r.t))) : l.map(r => !!r.A); bought = l.filter((r, i) => on[i]); if (LIVE) l.forEach((r, i) => on[i] && sold(r.id, on[i].amount ?? r.v, on[i].short ?? r.s)); mineBox(); };
 $('close').onclick = () => { $('rep').hidden = true; $('land').hidden = false; scrollTo(0, from); };
 $('lang').onclick = () => { L = L === 'hi' ? 'en' : 'hi'; draw(); mineBox(); if (!$('done').hidden) paid(); tell(said); keep(); };
 
 /* a paper that is not on the server yet is neither promised nor offered */
-const papers = has => { document.querySelector('[data-t="g4"]').hidden = !(has[0] && has[1]); document.querySelector('[data-t="g5"]').hidden = !(has[2] && has[3]); };
+const papers = has => { each('[data-t="g4"]', e => e.hidden = !(has[0] && has[1])); each('[data-t="g5"]', e => e.hidden = !(has[2] && has[3])); };
 
 /* answers survive a reload of the sample; the number is not kept */
 const keep = () => window.claude?.hot?.snapshot(() => ({A, L, step}));
@@ -280,7 +300,7 @@ const boot = async d => {
   if (side('w') && side('l')) A = {...A, w: side('w'), l: side('l')};
   if (d?.A) { A = {...A, ...d.A}; L = d.L; step = d.step; }
   const h = LIVE ? held() : null;
-  if (h) { A = h.A; L = h.L; Q = h.Q; $('nm').value = h.nm; $('mob').value = h.mob; if ($('bm') && h.bm) $('bm').value = h.bm; }
+  if (h) { A = h.A; L = h.L; Q = h.Q; kind = h.kind ?? 'full'; $('nm').value = h.nm; $('mob').value = h.mob; if ($('bm') && h.bm) $('bm').value = h.bm; }
   draw(); show(h ? 'answer' : 'form', false); findBought(); if (LIVE) back(h);
 };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data);

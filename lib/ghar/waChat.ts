@@ -11,14 +11,14 @@ import { cityLabel, CITY, findCity, loadTowns, nearestCity } from "../../public/
 import { POPULAR, STATES, T } from "../../public/ghar/words.js";
 import { confirmGharOrder } from "./confirm";
 import { quoteFor } from "./quote.js";
-import { type Answers, cleanAnswers, GHAR_PRICE, rules, saveLead } from "./server";
+import { type Answers, cleanAnswers, GHAR_PRICE, GHAR_SLUG, rules, saveLead } from "./server";
 import { payUrl } from "./waFollow";
 import { cleanName, nameOf } from "./waName";
 import { lastSale, lastSaleOf, lookNow, papers, rename, restOf, sendAgain, sendReport, startSale, tellOwner, wakeSales } from "./waSale";
 import { count, floorName, houseLine, money, plot, storeys, tidy, type Work, WORK_SAYS, workOf, WORKS } from "./waWords";
 
 /**
- * The house budget inside a WhatsApp chat, then the report with a payment link.
+ * The house budget inside a WhatsApp chat, then the full report with a payment link.
  * A button opens one page with every question on it (app/ghar-chat); sent off, the budget comes into the chat. Who would rather write gets three
  * questions here: city, plot, bedrooms. Whoever filled the form on the site is asked nothing again: their house is taken from there. Buttons and lists bring back an id like "floors:2"; an old one pressed later simply changes that answer.
  */
@@ -107,11 +107,11 @@ async function formUrl(s: State, who: string) {
   }
   return `${SITE_URL}/ghar-chat/${s.form.id}`;
 }
-/** The house this number gave on the site, or in the chat. Null when there is none, or its report is bought. */
+/** The house this number gave on the site, or in the chat. Null when there is none, or its full report is bought. */
 async function known(s: State) {
   if (!s.mobile) return null;
   const l = await one<{ id: string; answers: string; low: number; high: number }>("SELECT id, answers, low, high FROM house_leads WHERE mobile = ? AND parent_id IS NULL AND (source IS NULL OR source <> 'again') AND created_at > ? ORDER BY created_at DESC LIMIT 1", [s.mobile, Date.now() - 180 * 24 * 3_600_000]);
-  if (!l || (await one("SELECT o.id FROM house_leads l JOIN orders o ON o.id = l.order_id WHERE l.mobile = ? AND l.answers = ? AND o.status = 'paid'", [s.mobile, l.answers]))) return null;
+  if (!l || (await one("SELECT o.id FROM house_leads l JOIN orders o ON o.id = l.order_id WHERE l.mobile = ? AND l.answers = ? AND o.status = 'paid' AND o.product_slug = ?", [s.mobile, l.answers, GHAR_SLUG]))) return null;
   return { ...l, a: JSON.parse(l.answers) as Answers };
 }
 /** The first word. Whoever we know a house of sees its budget. Everybody else: the button opens the form, and a city written instead starts the three questions. */

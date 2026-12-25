@@ -4,6 +4,7 @@ import { downloadToken } from "@/lib/downloadToken";
 import { SITE_URL } from "@/lib/env";
 import { createPaymentLink, createRazorpayOrder, paymentLinkUrl } from "@/lib/razorpay";
 import { confirmGharOrder } from "./confirm";
+import { SHORT_SLUG } from "./server";
 
 /**
  * Two ways to the same payment. In an ordinary browser Razorpay's window opens over our page. Inside Facebook's and Instagram's own
@@ -15,7 +16,7 @@ export const isLink = (rzpId: string) => rzpId.startsWith("plink_");
 
 export async function startPayment(asPage: boolean, amount: number, orderId: string, mobile: string, name: string, notes: Record<string, string>, long: boolean): Promise<{ id: string; url?: string }> {
   if (!asPage) return createRazorpayOrder(amount, orderId, notes);
-  const l = await createPaymentLink(amount, orderId, mobile, name, Date.now() + LINK_MS, `${SITE_URL}/ghar-back/${orderId}/${downloadToken(orderId)}${long ? "?p=long" : ""}`, notes.addon ? "Ghar kharch report + 7 books" : "Ghar kharch report");
+  const l = await createPaymentLink(amount, orderId, mobile, name, Date.now() + LINK_MS, `${SITE_URL}/ghar-back/${orderId}/${downloadToken(orderId)}${long ? "?p=long" : ""}`, notes.addon ? "Ghar kharch report + 7 books" : notes.product === SHORT_SLUG ? "Ghar ke dhanche ki report" : "Ghar kharch report");
   return { id: l.id, url: l.short_url };
 }
 

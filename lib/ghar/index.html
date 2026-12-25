@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>घर का खर्च जानिए</title>
-<meta name="claude:search" content="SahiKaam landing page in Hindi and English for people building a house in India. A three-step form (city by search or location, plot, floors G to G+3; BHK, bathrooms, parking, balconies; room size, boundary wall, extra work such as septic tank or modular kitchen) gives a free rough cost after a mobile number, then shows how much could be saved and sells a detailed report for ₹199 with a sample payment and download screen. Light orange, with a drawing of the house that changes with the answers. Other names: ghar kharch, house cost estimate, ad landing page.">
+<meta name="claude:search" content="SahiKaam landing page in Hindi and English for people building a house in India. A three-step form (city by search or location, plot, floors G to G+3; BHK, bathrooms, parking, balconies; room size, boundary wall, extra work such as septic tank or modular kitchen) gives a free rough cost after a mobile number, then shows how much could be saved and sells two reports, a short one and the full one, with a sample payment and download screen. Light orange, with a drawing of the house that changes with the answers. Other names: ghar kharch, house cost estimate, ad landing page.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light only">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700;800&display=swap">
@@ -63,12 +63,12 @@
       <div id="answer" tabindex="-1" hidden>
         <p class="lab" data-t="yours">आपके घर का बजट</p>
         <p class="big" id="range"></p>
-        <p data-t="r_more">पूरा जोड़ और एक-एक चीज़ का हिसाब रिपोर्ट में है।</p>
+        <p data-t="r_more">पूरा जोड़ और एक-एक चीज़ का हिसाब पूरे घर की रिपोर्ट में है।</p>
         <p id="where"></p>
         <p class="fit" id="plus" hidden></p>
         <p class="fit" id="fit" hidden></p>
         <div class="facts" id="facts"></div>
-        <a class="btn go" href="#kit" data-t="see">पूरी रिपोर्ट देखिए</a>
+        <div class="sheet" id="list"><div class="cols"><span data-t="k_a">चीज़</span><span data-t="k_b">कितनी</span><span data-t="k_c">रेट और रकम</span></div><ul id="sheet"></ul><p class="s" id="lines"></p></div>
         <button type="button" class="link" data-edit data-t="edit">जवाब बदलने हैं</button>
         <p class="s" data-t="rough">यह बिना नक्शे का अंदाज़ा है, कोटेशन नहीं।</p>
       </div>
@@ -77,33 +77,27 @@
 </header>
 
 <section class="sec kit" id="kit"><div class="w">
-  <h2 data-t="k_h">आपके घर की पूरी रिपोर्ट</h2>
+  <h2 data-t="k_h">अपने घर की रिपोर्ट चुनिए</h2>
   <div class="split">
-    <div class="sheet" id="list"><div class="cols"><span data-t="k_a">चीज़</span><span data-t="k_b">कितनी</span><span data-t="k_c">रेट और रकम</span></div><ul id="sheet"></ul><p class="s" id="lines"></p></div>
     <div>
-      <div class="card" id="buy"><p class="price">₹199</p>
+      <div class="card" id="buy">
         <div id="first"><p style="margin-bottom:14px" data-t="first">रिपोर्ट आपके घर के हिसाब से बनती है, इसलिए पहले 10 सवालों के जवाब दीजिए।</p><a class="btn go" href="#ask" data-t="start">सवाल शुरू कीजिए</a></div>
         <form id="pay" novalidate hidden>
           <p class="err" id="err3" role="alert" hidden></p>
-          <button class="go" id="paybtn" data-t="p_btn">₹199 दीजिए और रिपोर्ट लीजिए</button>
-          <p class="s fine" data-t="p_fine">UPI, कार्ड और नेट बैंकिंग। अकाउंट नहीं बनाना है। पैसा दो बार कटे या रिपोर्ट न खुले तो पैसा वापस होता है।</p>
+          <button class="go take" id="paybtn"><b data-t="o_full">पूरे घर की रिपोर्ट</b><em>₹{full}</em><small><span data-t="o_fulls">हर सामान, मज़दूरी और बचत का हिसाब</span><span id="o_docs" data-t="o_docs">, साथ में चारों कागज़</span></small></button>
+          <button class="take" id="payshort"><b data-t="o_short">सिर्फ़ ढाँचे का सामान</b><em>₹{short}</em><small data-t="o_shorts">सीमेंट, सरिया, ईंट, रेत और गिट्टी, बिना मज़दूरी के</small></button>
+          <p class="s fine" data-t="p_fine">दबाते ही पेमेंट का पेज खुलेगा। UPI, कार्ड और नेट बैंकिंग। अकाउंट नहीं बनाना है। पैसा दो बार कटे या रिपोर्ट न खुले तो पैसा वापस होता है।</p>
         </form>
-        <div class="mock" id="mock" hidden><h3 data-t="m_h">नमूना भुगतान</h3><p data-t="m_t">असली साइट पर यहाँ Razorpay की ₹199 वाली खिड़की खुलेगी।</p><button type="button" class="go" id="paid" data-t="m_ok">भुगतान हो गया, ऐसा मानिए</button><button type="button" class="link" id="nopay" data-t="m_no">वापस</button></div>
-        <div class="done" id="done" tabindex="-1" hidden><p class="lab" data-t="d_ok">₹199 मिल गए</p><h3 id="d_h"></h3>
+        <div class="mock" id="mock" hidden><h3 data-t="m_h">नमूना भुगतान</h3><p data-t="m_t">असली साइट पर यहाँ Razorpay की ₹{full} वाली खिड़की खुलेगी।</p><button type="button" class="go" id="paid" data-t="m_ok">भुगतान हो गया, ऐसा मानिए</button><button type="button" class="link" id="nopay" data-t="m_no">वापस</button></div>
+        <div class="done" id="done" tabindex="-1" hidden><p class="lab" data-t="d_ok">₹{full} मिल गए</p><h3 id="d_h"></h3>
           <div class="dl"><button type="button" class="btn go" id="open"><span data-t="d_rep">घर की रिपोर्ट खोलिए</span><span>PDF</span></button><div id="docs" class="dl" style="margin:0"></div></div>
+          <button type="button" class="btn keepit" id="more" data-t="d_more" hidden>पूरे घर की रिपोर्ट भी चाहिए</button>
           <button type="button" class="btn keepit" id="wa" disabled data-t="wa">रिपोर्ट का लिंक अपने WhatsApp पर रखिए</button>
           <p class="s" data-t="d_keep">इसी फ़ोन पर यह पेज दोबारा खोलेंगे तो रिपोर्ट सबसे ऊपर मिलेगी।</p><!--sample--><p class="s" data-t="d_note" style="margin-top:8px">नमूने में रिपोर्ट इसी पेज पर खुलती है। असली साइट पर इसकी PDF और साथ के चारों काग़ज़ डाउनलोड होंगे और WhatsApp वाला बटन चलेगा।</p><!--/sample--></div>
       </div>
     </div>
+    <div class="sheet cmp"><table><thead><tr><th data-t="c_what">क्या मिलेगा</th><th data-t="c_free">मुफ़्त</th><th>₹{short}</th><th class="on">₹{full}</th></tr></thead><tbody id="cmp"></tbody></table></div>
   </div>
-  <h3 class="with" data-t="g_h">रिपोर्ट में क्या-क्या मिलेगा</h3>
-  <ul class="gets">
-    <li data-t="g1">आपके जवाबों से बना हिसाब, सामान और मज़दूरी अलग-अलग</li>
-    <li data-t="g2">सीमेंट की बोरी, सरिये के किलो, ईंट और टाइल की पूरी गिनती</li>
-    <li data-t="g3">बचत का हिस्सा: कहाँ, कैसे और अंदाज़न कितनी</li>
-    <li data-t="g4">लेबर ठेकेदार के साथ एग्रीमेंट का फ़ॉर्मेट और उसे भरने की गाइड</li>
-    <li data-t="g5">नींव से पेंट तक की चेकलिस्ट और घर खुद जाँचने की किताब</li>
-  </ul>
 </div></section>
 
 <section class="sec"><div class="w">
@@ -130,7 +124,7 @@
 <footer><div class="w"><img src="logo.svg" alt="SahiKaam"><p><a href="mailto:team@sahikaam.com">team@sahikaam.com</a></p><p><a href="https://sahikaam.com/privacy" data-t="l_priv">प्राइवेसी</a><a href="https://sahikaam.com/terms" data-t="l_terms">नियम</a><a href="https://sahikaam.com/refund-policy" data-t="l_ref">रिफ़ंड</a></p></div></footer>
 </div>
 <div id="rep" hidden><div class="repbar"><div class="w"><button type="button" id="close" data-t="r_back">वापस पेज पर</button><span class="s" data-t="r_note">नमूना रिपोर्ट, आपके जवाबों से</span></div></div><div id="repbody" tabindex="-1"></div></div>
-<div class="stick" id="stick" hidden><div class="w"><b><span id="st1"></span><small data-t="st2">आपके घर का बजट</small></b><a class="btn" href="#buy" data-t="st3">₹199 की रिपोर्ट</a></div></div>
+<div class="stick" id="stick" hidden><div class="w"><b><span id="st1"></span><small data-t="st2">आपके घर का बजट</small></b><a class="btn" href="#kit" data-t="st3">पूरी रिपोर्ट देखिए</a></div></div>
 <!--sample--><script src="engine.js"></script>
 <script src="quote.js"></script>
 <script src="report.js"></script><!--/sample-->

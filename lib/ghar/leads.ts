@@ -1,11 +1,12 @@
 import "server-only";
 import { all, one } from "@/lib/db";
+import { SHORT_SLUG } from "./server";
 import { cityLabel } from "../../public/ghar/cities.js";
 
 /** Everyone who left a number on the house calculator, for the owner's admin pages. Call only after getAdmin(). */
 export type HouseLead = {
   id: string; order_id: string | null; name: string | null; mobile: string; city: string; plot: string; floors: string; beds: string;
-  extras: number; total: string | null; area: string | null; kept: boolean; low: number; high: number; created_at: number; paid: number | null; books: boolean; whatsapp: boolean;
+  extras: number; total: string | null; area: string | null; kept: boolean; low: number; high: number; created_at: number; paid: number | null; books: boolean; short: boolean; whatsapp: boolean;
 };
 export type LeadFilter = "all" | "bought" | "not";
 
@@ -31,13 +32,13 @@ export async function leadCounts() {
   return { filledToday, boughtToday, filled7, bought7, filledAll, boughtAll };
 }
 
-/** The house total and the area as printed on the kept report's first page. */
+/** The big sum (full report: the house; short one: its materials) and the area as printed on the kept report's first page. */
 function printed(html: string | null) {
   const m = html?.match(/<div class="big">([^<]+)<\/div><p>([\d,]+ sqft)/);
   return { total: m?.[1] ?? null, area: m?.[2] ?? null, kept: Boolean(html) };
 }
 
-const COLS = "l.id, l.order_id, l.name, l.mobile, l.answers, l.low, l.high, l.created_at, l.source, o.status, o.amount, o.addon_slug, CASE WHEN o.status = 'paid' THEN l.report_html END AS report_html";
+const COLS = "l.id, l.order_id, l.name, l.mobile, l.answers, l.low, l.high, l.created_at, l.source, o.status, o.amount, o.addon_slug, o.product_slug, CASE WHEN o.status = 'paid' THEN l.report_html END AS report_html";
 
 function toLead(r: any): HouseLead {
   let a: any = {};
@@ -47,7 +48,7 @@ function toLead(r: any): HouseLead {
     id: r.id, order_id: r.order_id, name: r.name, mobile: r.mobile, city: a.city ? cityLabel(a.city, "en") : "City not known",
     plot: a.w && a.l ? `${a.w}×${a.l} ft` : "", floors: a.floors > 1 ? `G+${a.floors - 1}` : a.floors === 1 ? "G" : "Floors not chosen",
     beds: a.beds ? `${a.beds} bedroom${a.beds > 1 ? "s" : ""}` : "", extras: Array.isArray(a.extras) ? a.extras.length : 0, ...printed(r.report_html),
-    low: Number(r.low), high: Number(r.high), created_at: Number(r.created_at), paid: paid ? Number(r.amount) : null, books: paid && Boolean(r.addon_slug), whatsapp: r.source === "whatsapp",
+    low: Number(r.low), high: Number(r.high), created_at: Number(r.created_at), paid: paid ? Number(r.amount) : null, books: paid && Boolean(r.addon_slug), short: paid && r.product_slug === SHORT_SLUG, whatsapp: r.source === "whatsapp",
   };
 }
 

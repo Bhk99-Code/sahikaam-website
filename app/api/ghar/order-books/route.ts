@@ -34,7 +34,7 @@ export async function POST(req: Request) {
   // The buyer saw a total. If it has gone up since the page was opened, show the new one before any money is asked. Never more is taken than what was seen.
   if (!(Number(b.total) >= amount)) return no("price", 409, { offer });
 
-  if (await one("SELECT o.id FROM house_leads l JOIN orders o ON o.id = l.order_id WHERE (l.id = ? OR l.parent_id = ?) AND o.status = 'paid'", [lead.id, lead.id])) return no("already paid", 409);
+  if (await one("SELECT o.id FROM house_leads l JOIN orders o ON o.id = l.order_id WHERE (l.id = ? OR l.parent_id = ?) AND o.status = 'paid' AND o.product_slug = ?", [lead.id, lead.id, GHAR_SLUG])) return no("already paid", 409);
   const user = await findOrCreateUser(id);
   if (await ownsProduct(user.id, BOOKS_SLUG)) return no("owned", 409);
 

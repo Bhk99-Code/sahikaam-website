@@ -4,7 +4,7 @@ import path from "path";
 import { one, run } from "@/lib/db";
 import { bonusDir, gharDir } from "@/lib/storage";
 import { quoteFor } from "./quote.js";
-import { reportBody } from "./report.js";
+import { reportBody, shortBody } from "./report.js";
 import { cityLabel } from "../../public/ghar/cities.js";
 
 /**
@@ -13,8 +13,12 @@ import { cityLabel } from "../../public/ghar/cities.js";
  * and, if wanted, house.jpg (cover picture) sit in the private storage folder "ghar". Without the two files the page answers 503.
  */
 export const GHAR_SLUG = "ghar-kharch-report";
-/** ₹499 until this version. Orders keep the amount they were made with, so an older one is still paid and opened as it was. The same number stands in the texts of the pages (lib/ghar/index.html, public/ghar). */
+/** The short report: only the structure's materials (shortBody in report.js). A product of its own, so its buyer never counts as having the full one. */
+export const SHORT_SLUG = "ghar-dhancha-report";
+/** The prices of both reports stand here and nowhere else: pages, messages and orders all read them. */
 export const GHAR_PRICE = 199;
+export const SHORT_PRICE = 99;
+export const isGhar = (slug: string) => slug === GHAR_SLUG || slug === SHORT_SLUG;
 /** Files that go with every report; put the PDFs in <bonus folder>/ghar/. */
 export const GHAR_DOCS = [
   { file: "agreement-format.pdf", title: "Labour agreement format" }, { file: "agreement-guide.pdf", title: "Agreement guide" },
@@ -59,10 +63,11 @@ const WHO = /<p class="who">[\s\S]*?<\/p>|<!--who-->/;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 /** A kept report with another name on it. Nothing else in it changes, so its rates stay those of the day of sale. */
 export const withName = (html: string, name: string) => html.replace(WHO, () => `<p class="who">${html.includes('<html lang="en">') ? "Customer" : "ग्राहक"}: <b>${esc(name)}</b></p>`);
-export function reportPage(a: Answers, name: string, lang: "hi" | "en") {
+export function reportPage(a: Answers, name: string, lang: "hi" | "en", short = false) {
   const logo = "data:image/svg+xml;base64," + Buffer.from(fs.readFileSync(path.join(process.cwd(), "public", "ghar", "logo.svg"))).toString("base64");
-  const body = reportBody(quoteFor(rules(), a), name, cityLabel(a.city, lang), savings(), JSON.parse(text("report-en.json")), lang).replaceAll('src="logo.svg"', `src="${logo}"`);
-  return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title>SahiKaam ghar kharch report</title><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700;800&display=block"><style>${text("report.css")}</style></head><body>${name ? body : body.replace(WHO, "<!--who-->")}</body></html>`;
+  const Q = quoteFor(rules(), a), city = cityLabel(a.city, lang), EN = JSON.parse(text("report-en.json"));
+  const body = (short ? shortBody(Q, name, city, EN, lang, GHAR_DOCS.filter((_, i) => docPath(i)).length) : reportBody(Q, name, city, savings(), EN, lang)).replaceAll('src="logo.svg"', `src="${logo}"`);
+  return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title>SahiKaam ghar kharch report</title><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700;800&display=block"><style>${text("report.css")}${short ? "@media print{html{font-size:11.5pt}}" : ""}</style></head><body>${name ? body : body.replace(WHO, "<!--who-->")}</body></html>`;
 }
 
 /** The kept report as the buyer sees it: the cover picture goes in only now, so it is not stored again with every order. */
@@ -79,7 +84,7 @@ export async function toPdf(html: string): Promise<ArrayBuffer | null> {
   if (!url) return null;
   // The PDF maker sits on the server's inside network with no way out, so letters and pictures travel inside the page.
   const fonts = [400, 600, 700, 800].map((w) => `@font-face{font-family:Mukta;font-weight:${w};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(dir, "fonts", `mukta-${w}.woff2`)).toString("base64")}) format("woff2")}`).join("");
-  const logo = html.match(/src="(data:image\/svg\+xml;base64,[^"]+)"/)?.[1] ?? "", word = html.includes('<html lang="en">') ? "House cost report" : "घर खर्च रिपोर्ट";
+  const logo = html.match(/src="(data:image\/svg\+xml;base64,[^"]+)"/)?.[1] ?? "", en = html.includes('<html lang="en">'), word = html.includes('<main class="w short"') ? (en ? "Structure materials report" : "ढाँचे के सामान की रिपोर्ट") : en ? "House cost report" : "घर खर्च रिपोर्ट";
   const page = html.replace(/<link rel="stylesheet"[^>]*>/, () => `<style>${fonts}</style>`).replace("</style></head><body>", () => `${text("report-pdf.css")}</style></head><body><div class="lead"><img src="${logo}"><span>${word}</span></div>`);
   try {
     const res = await fetch(`${url.replace(/\/$/, "")}/pdf`, { method: "POST", headers: { "Content-Type": "text/html; charset=utf-8" }, body: page, signal: AbortSignal.timeout(30_000) });

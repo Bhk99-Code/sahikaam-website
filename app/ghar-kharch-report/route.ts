@@ -25,10 +25,10 @@ export async function GET() {
   const list = s.match(/<div class="sheet" id="list">[\s\S]*?<\/ul><p[^>]*><\/p><\/div>/)?.[0];
   if (!gate || !list) return closed();
   let own = fs.readFileSync(file, "utf8").replace('<ul id="sheet" hidden></ul>', "").replace(/(<p class="lab" data-t="yours">)[^<]*(<\/p>\s*<p class="big" id="range"><\/p>)/, '$1आपके घर का बजट$2<p data-t="r_more">पूरा जोड़ और एक-एक चीज़ का हिसाब रिपोर्ट में है।</p>').replace(/(data-t="st2">)[^<]*/, "$1आपके घर का बजट");
-  // After the budget comes the list with its open counts, then the choice and the payment. The pages from the example report follow below.
+  // The list with its open counts stands under the budget, then come the choice and the payment. The pages from the example report follow below.
   const r = own.indexOf('<section class="sec" id="report">'), t = own.indexOf('<section class="sec tint" id="take">'), q = own.indexOf('<section class="sec" id="faq">');
   if (r > 0 && t > r && q > t) own = own.slice(0, r) + own.slice(t, q) + own.slice(r, t) + own.slice(q);
-  own = own.replace(/(<section class="sec tint" id="take">[\s\S]*?)(<div class="opts")/, (_, a, b) => a + list + b);
+  own = own.replace(/<a class="btn go" href="#take" data-t="see">[^<]*<\/a>/, () => list);
   const html = own.replace(/<!--sample-->[\s\S]*?<!--\/sample-->/g, "")
     .replace(/<meta name="claude:search"[^>]*>/, '<meta name="description" content="घर बनाने का मोटा खर्च मुफ़्त में देखिए। पूरी रिपोर्ट में सीमेंट, सरिया, ईंट और हर चीज़ की गिनती, रेट और रकम।">')
     .replace(/(href|src)="(full\.css|logo\.svg|(?:words|words-full|cities|landing|full)\.js|book[1-7]\.jpg|house\.webp)"/g, '$1="/ghar/$2"')

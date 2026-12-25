@@ -116,6 +116,7 @@ button,.btn{font:700 18px/1.2 var(--f);min-height:54px;border-radius:14px;border
 .sheet svg{justify-self:center;color:#b0907d}
 .sheet .has{background:#fff6ef;margin:0 -18px;padding:9px 18px}
 .sheet>.s{padding:8px 0 2px}
+#answer .sheet{margin:16px 0 6px;box-shadow:none;border:1.5px solid var(--rule)}
 .gets li{padding:10px 0 10px 32px;position:relative;border-bottom:1px solid var(--rule)}
 .gets li::before{content:"";position:absolute;left:4px;top:17px;width:16px;height:8px;border:solid var(--or);border-width:0 0 3px 3px;transform:rotate(-45deg)}
 #buy{margin-top:22px}

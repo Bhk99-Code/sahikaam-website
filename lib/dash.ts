@@ -4,7 +4,7 @@ import { findProduct } from "./data";
 import { all, one, run } from "./db";
 import { ADMIN_EMAILS, SITE_URL } from "./env";
 import { payStepsByOrder } from "./ghar/paySteps";
-import { rules } from "./ghar/server";
+import { GHAR_SLUG, rules, SHORT_SLUG } from "./ghar/server";
 import { cityLabel } from "../public/ghar/cities.js";
 import { STATES } from "../public/ghar/words.js";
 
@@ -95,14 +95,15 @@ export async function feed(afterVisit: number) {
       FROM orders o LEFT JOIN users u ON u.id = o.user_id LEFT JOIN house_leads l ON l.order_id = o.id
       LEFT JOIN sources s ON s.ref = o.id LEFT JOIN sources p ON p.ref = COALESCE(l.parent_id, l.id) LEFT JOIN wa_sales w ON w.order_id = o.id AND w.url <> '' ORDER BY o.created_at`),
     all<any>(`SELECT l.id, l.name, l.mobile, l.answers, l.low, l.high, l.lang, l.source, l.created_at, l.wa_line, s.utm, c.result,
-      EXISTS (SELECT 1 FROM house_leads k JOIN orders o ON o.id = k.order_id WHERE o.status = 'paid' AND (k.id = l.id OR k.parent_id = l.id OR (k.source = 'again' AND k.mobile = l.mobile AND k.answers = l.answers))) AS paid
+      EXISTS (SELECT 1 FROM house_leads k JOIN orders o ON o.id = k.order_id WHERE o.status = 'paid' AND o.product_slug = '${GHAR_SLUG}' AND (k.id = l.id OR k.parent_id = l.id OR (k.source = 'again' AND k.mobile = l.mobile AND k.answers = l.answers))) AS paid,
+      EXISTS (SELECT 1 FROM house_leads k JOIN orders o ON o.id = k.order_id WHERE o.status = 'paid' AND o.product_slug = '${SHORT_SLUG}' AND k.parent_id = l.id) AS paid_short
       FROM house_leads l LEFT JOIN sources s ON s.ref = l.id LEFT JOIN lead_calls c ON c.mobile = l.mobile
       WHERE (l.source IS NULL OR l.source <> 'again') AND l.parent_id IS NULL ORDER BY l.created_at`),
     all<any>("SELECT id, sid, path, utm, ref, device, created_at FROM visits WHERE id > ? ORDER BY id LIMIT 5000", [afterVisit]),
     all<any>("SELECT who FROM wa_stops"),
     payStepsByOrder(),
   ]);
-  const title = (slug: string | null) => (slug ? findProduct(slug)?.title ?? slug : null), chat = { utm_source: "whatsapp", utm_medium: "chat" };
+  const title = (slug: string | null) => (slug === SHORT_SLUG ? "घर खर्च की छोटी रिपोर्ट, सिर्फ़ ढाँचा" : slug ? findProduct(slug)?.title ?? slug : null), chat = { utm_source: "whatsapp", utm_medium: "chat" };
   return {
     now: Date.now(),
     orders: orders.map((o) => ({
@@ -112,7 +113,7 @@ export async function feed(afterVisit: number) {
     })),
     leads: leads.map((l) => ({
       id: l.id, name: l.name, phone: l.mobile, ...house(l.answers), low: Number(l.low), high: Number(l.high), lang: l.lang, whatsapp: l.source === "whatsapp", created: Number(l.created_at),
-      may: Boolean(l.wa_line), called: l.result, paid: Boolean(Number(l.paid)), utm: parse(l.utm ?? (l.source === "whatsapp" ? JSON.stringify(chat) : "{}")), mine: mine(null, l.mobile),
+      may: Boolean(l.wa_line), called: l.result, paid: Boolean(Number(l.paid)), short: Boolean(Number(l.paid_short)), utm: parse(l.utm ?? (l.source === "whatsapp" ? JSON.stringify(chat) : "{}")), mine: mine(null, l.mobile),
     })),
     visits: visits.map((v) => ({ id: Number(v.id), sid: v.sid, path: v.path, utm: v.utm ? parse(v.utm) : null, ref: v.ref, device: v.device, created: Number(v.created_at) })),
     stops: stops.map((s) => s.who),
