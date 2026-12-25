@@ -107,7 +107,17 @@ function answer(){
   const c = Q.changed; $('fit').hidden = !c && !Q.noWall;
   if (!c) $('fit').textContent = Q.noWall ? t(T.nowall) : '';
   if (c) $('fit').textContent = t(T.chg([c.floors != null && t(T.c_floors(c.floors)), c.beds != null && t(T.c_beds(c.beds)), c.cars != null && t(T.c_cars(c.cars)), c.master && t(T.c_rooms), c.tight && t(T.c_tight), c.open != null && t(T.c_open(Math.round(c.open * 100)))].filter(Boolean).join(', ')));
+  peek();
   const s = SAVE.slabs[Q.slab]; $('saveline').textContent = `₹${s.save[0] / 1e5} ${to()} ${s.save[1] / 1e5} ${lakhWord()}`;
+}
+/* a glimpse of the report: these counts are all that the server sends, the locked lines are only names */
+function peek(){
+  const g = Q.glimpse; if (!$('peek')) return; $('peek').hidden = !g; if (!g) return;
+  const tr = (n, c, k = '') => `<tr${k}><td>${t(n)}</td>${c.map(v => `<td>${v}</td>`).join('')}</tr>`, two = ([c, s]) => [`${nf(c)} ${t(T.bag)}`, s ? `${nf(s)} ${t(T.kg)}` : ''];
+  $('pk-iron').innerHTML = g.iron.map((r, i) => tr(T.iron[i], two(r))).join('') + tr(T.sum, two(g.sum), ' class="t"');
+  $('pk-wire').innerHTML = g.wire.map((v, i) => tr(T.wire[i], [v])).join('') + tr(T.sum, [g.wire.reduce((a, b) => a + b, 0)], ' class="t"');
+  $('pk-more').textContent = t(T.lockh(g.lines));
+  $('pk-lock').innerHTML = T.lock.map(n => `<li><span>${t(n)}</span><svg viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="${t(T.locked)}"><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="7" width="10" height="7" rx="1.6" fill="currentColor"/></svg></li>`).join('');
 }
 function slabs(){
   const on = Q && view === 'answer' ? Q.slab : -1, k = v => v / 1e5;

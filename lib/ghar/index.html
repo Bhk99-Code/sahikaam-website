@@ -67,6 +67,15 @@
         <p class="fit" id="fit" hidden></p>
         <div class="facts" id="facts"></div>
         <div class="save"><span data-t="save1">सही जानकारी हो तो पूरे ठेके के मुक़ाबले</span><b id="saveline"></b><span data-t="save2">तक बचा सकते हैं। कैसे, यह ₹499 की रिपोर्ट में है।</span></div>
+        <div class="peek" id="peek" hidden>
+          <h3 data-t="pk_h">आपकी रिपोर्ट की एक झलक</h3>
+          <p class="s" data-t="pk_s">यह गिनती आपके ही जवाबों से निकली है।</p>
+          <table><thead><tr><th data-t="pk_iron">ढाँचे में कहाँ कितना</th><th data-t="pk_cem">सीमेंट</th><th data-t="pk_st">सरिया</th></tr></thead><tbody id="pk-iron"></tbody></table>
+          <table><thead><tr><th data-t="pk_wire">बिजली का तार</th><th data-t="pk_coil">बंडल</th></tr></thead><tbody id="pk-wire"></tbody></table>
+          <p class="s" data-t="pk_note">एक बंडल 90 मीटर का है। टाइल और किचन के मसाले का सीमेंट इसमें नहीं है, वह रिपोर्ट में अलग लिखा है।</p>
+          <h4 id="pk-more"></h4>
+          <ul id="pk-lock"></ul>
+        </div>
         <a class="btn go" href="#kit" data-t="see">पूरी रिपोर्ट देखिए</a>
         <button type="button" class="link" data-edit data-t="edit">जवाब बदलने हैं</button>
         <p class="s" data-t="rough">यह बिना नक्शे का अंदाज़ा है, कोटेशन नहीं।</p>
