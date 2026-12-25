@@ -4,6 +4,7 @@ import { LeadCall } from "@/components/LeadCall";
 import { requireAdmin } from "@/lib/admin";
 import { inr as rupees } from "@/lib/format";
 import { marksOf, NO_MARKS } from "@/lib/ghar/calls";
+import { messageCounts } from "@/lib/ghar/waStats";
 import { leadCounts, listLeads, type LeadFilter } from "@/lib/ghar/leads";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,8 @@ export const metadata: Metadata = { title: "Admin · House calculator", robots: 
 
 const TABS: [LeadFilter, string][] = [["all", "All"], ["bought", "Bought"], ["not", "Not bought"]];
 const LIMIT = 200;
+const WORK: Record<string, string> = { given: "Contract already given", togive: "Contract still to be given", self: "Building it themselves" };
+const MESSAGES: Record<number, [string, string]> = { 1: ["Budget", "5 minutes after the form"], 3: ["Reminder", "5 hours after they wrote to us"], 2: ["How is the work done?", "the next day"] };
 const when = (t: number) => new Date(t).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const lakh = (v: number) => (v / 1e5).toFixed(1).replace(/\.0$/, "");
 
@@ -18,7 +21,7 @@ const lakh = (v: number) => (v / 1e5).toFixed(1).replace(/\.0$/, "");
 export default async function HouseLeadsPage({ searchParams }: { searchParams: { show?: string } }) {
   await requireAdmin();
   const show: LeadFilter = searchParams.show === "bought" || searchParams.show === "not" ? searchParams.show : "all";
-  const [c, leads] = await Promise.all([leadCounts(), listLeads(show, LIMIT)]);
+  const [c, leads, sent] = await Promise.all([leadCounts(), listLeads(show, LIMIT), messageCounts()]);
   const marks = await marksOf(leads.map((l) => l.mobile));
   const cards: [string, number, number][] = [["Today", c.filledToday, c.boughtToday], ["Last 7 days", c.filled7, c.bought7], ["All time", c.filledAll, c.boughtAll]];
   return (
@@ -38,6 +41,25 @@ export default async function HouseLeadsPage({ searchParams }: { searchParams: {
         ))}
       </div>
 
+      {sent.length > 0 && (
+        <section className="card mt-3 p-4">
+          <h2 className="text-[16px] font-bold text-cream">WhatsApp messages</h2>
+          <div className="mt-2 grid gap-4 lg:grid-cols-3">
+            {[1, 3, 2].flatMap((k) => sent.filter((x) => x.step === k)).map((x) => (
+              <div key={x.step}>
+                <p className="text-[14px] text-fog"><b className="text-cream">{MESSAGES[x.step]?.[0]}</b> · {MESSAGES[x.step]?.[1]}</p>
+                <dl className="mt-1 grid grid-cols-4 gap-x-3 gap-y-2">
+                  {([["Sent", x.sent], ["Delivered", x.delivered], ["Read", x.read], ["Opened payment", x.opened], ["Bought", x.paid], ["Replied", x.talked], ["Stopped", x.stopped]] as [string, number][]).map(([k, v]) => (
+                    <div key={k} className="flex flex-col-reverse justify-end"><dt className="text-[12px] leading-tight text-fog">{k}</dt><dd className="text-[20px] font-bold text-cream">{v}</dd></div>
+                  ))}
+                </dl>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-[13px] text-fog">Bought = a report bought after this message and before the next one. Some people hide “Read” in WhatsApp, so the real number is higher.</p>
+        </section>
+      )}
+
       <nav aria-label="Show" className="mt-6 flex gap-2">
         {TABS.map(([key, label]) => (
           <Link key={key} href={key === "all" ? "/admin/house-leads" : `/admin/house-leads?show=${key}`} aria-current={show === key ? "page" : undefined}
@@ -56,6 +78,7 @@ export default async function HouseLeadsPage({ searchParams }: { searchParams: {
             </div>
             <LeadCall mobile={l.mobile} name={l.name} marks={marks.get(l.mobile) ?? NO_MARKS} />
             <p className="text-[14px] text-cream-2">{[l.city, l.plot, l.floors, l.beds].filter(Boolean).join(" · ")}</p>
+            {marks.get(l.mobile)?.work && <p className="mt-1 text-[14px] font-semibold text-cream">{WORK[marks.get(l.mobile)!.work!] ?? ""}</p>}
             <p className="mt-1 text-[15px] font-semibold text-cream">{l.total ? <>Total in the report: {l.total}{l.area && <span className="font-normal text-fog"> · {l.area}</span>}</> : <>₹{lakh(l.low)} to {lakh(l.high)} lakh</>}</p>
             <p className="mt-1 text-[13px] text-fog">
               {when(l.created_at)}{l.extras ? ` · ${l.extras} extra${l.extras > 1 ? "s" : ""} picked` : ""}{l.books ? " · with the 7 books" : ""}{l.whatsapp ? " · from WhatsApp" : ""}

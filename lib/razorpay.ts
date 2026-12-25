@@ -21,12 +21,12 @@ export async function createRazorpayOrder(amountRupees: number, receipt: string,
 }
 
 /** A payment link, for a sale inside a WhatsApp chat. Its id ("plink_…") stands in orders.razorpay_order_id. Razorpay itself writes to nobody. */
-export async function createPaymentLink(amountRupees: number, orderId: string, contact: string, name: string, expiresAt: number, backTo: string, description: string) {
+export async function createPaymentLink(amountRupees: number, orderId: string, contact: string, name: string | null, expiresAt: number, backTo: string, description: string) {
   const res = await fetch(`${API}/payment_links`, {
     method: "POST",
     headers: { Authorization: authHeader(), "Content-Type": "application/json" },
     body: JSON.stringify({ amount: amountRupees * 100, currency: "INR", accept_partial: false, description, reference_id: orderId, expire_by: Math.floor(expiresAt / 1000),
-      customer: { name, contact }, notify: { sms: false, email: false }, reminder_enable: false, callback_url: backTo, callback_method: "get" }),
+      customer: { ...(name ? { name } : {}), contact }, notify: { sms: false, email: false }, reminder_enable: false, callback_url: backTo, callback_method: "get" }),
     cache: "no-store", signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) throw new Error("Razorpay payment link failed: " + res.status);

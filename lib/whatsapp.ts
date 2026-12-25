@@ -35,7 +35,7 @@ export type Out =
   | { body: string; open: string; rows: [id: string, title: string, more?: string][]; footer?: string }
   | { body: string; link: string; url: string; footer?: string }
   | { file: string; name: string; caption?: string } // file = Meta's media id
-  | { template: string; vars: string[]; file?: { id: string; name: string }; replies: string[] }; // replies = what each button brings back
+  | { template: string; vars: string[]; file?: { id: string; name: string }; end?: string; replies: string[] }; // end = the end of its link button's address, which stands first; replies = what each other button brings back
 
 const cut = (s: string, n: number) => { const c = [...s]; return c.length > n ? c.slice(0, n - 1).join("") + "…" : s; };
 
@@ -48,22 +48,23 @@ export function toMeta(o: Out): Record<string, unknown> {
   if (!("template" in o)) return { type: "document", document: { id: o.file, filename: o.name, ...(o.caption ? { caption: o.caption } : {}) } };
   const components: unknown[] = [
     ...(o.file ? [{ type: "header", parameters: [{ type: "document", document: { id: o.file.id, filename: o.file.name } }] }] : []),
-    { type: "body", parameters: o.vars.map((text) => ({ type: "text", text })) },
-    ...o.replies.map((payload, i) => ({ type: "button", sub_type: "quick_reply", index: String(i), parameters: [{ type: "payload", payload }] })),
+    ...(o.vars.length ? [{ type: "body", parameters: o.vars.map((text) => ({ type: "text", text })) }] : []),
+    ...(o.end ? [{ type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: o.end }] }] : []),
+    ...o.replies.map((payload, i) => ({ type: "button", sub_type: "quick_reply", index: String(i + (o.end ? 1 : 0)), parameters: [{ type: "payload", payload }] })),
   ];
   return { type: "template", template: { name: o.template, language: { code: "hi" }, components } };
 }
 
-/** who = "+91…" or, for someone who hides the number, WhatsApp's own id for them ("IN.123…"). A timeout is not tried again: it may have gone. */
-export async function waSend(who: string, o: Out, waits = [0, 2_000, 8_000]): Promise<{ ok: boolean; code?: string }> {
+/** who = "+91…" or, for someone who hides the number, WhatsApp's own id for them ("IN.123…"). A timeout is not tried again: it may have gone. mark = comes back with Meta's notices about this message. */
+export async function waSend(who: string, o: Out, mark?: string): Promise<{ ok: boolean; code?: string; id?: string }> {
   if (!waReady() || !allowed(who)) return { ok: false, code: "off" };
-  const body = JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", ...(who.startsWith("+") ? { to: who } : { recipient: who }), ...toMeta(o) });
+  const body = JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", ...(who.startsWith("+") ? { to: who } : { recipient: who }), ...(mark ? { biz_opaque_callback_data: mark } : {}), ...toMeta(o) });
   let code = "";
-  for (const ms of waits) {
+  for (const ms of [0, 2_000, 8_000]) {
     if (ms) await new Promise((r) => setTimeout(r, ms));
     try {
       const res = await fetch(`${API}/${env("WHATSAPP_PHONE_ID")}/messages`, { method: "POST", headers: { Authorization: `Bearer ${env("WHATSAPP_TOKEN")}`, "Content-Type": "application/json" }, body, cache: "no-store", signal: AbortSignal.timeout(15_000) });
-      if (res.ok) return { ok: true };
+      if (res.ok) return { ok: true, id: String((await res.json().catch(() => null))?.messages?.[0]?.id ?? "").slice(0, 191) || undefined };
       code = String((await res.json().catch(() => null))?.error?.code ?? res.status).replace(/\D/g, "");
       console.error(`whatsapp not sent: http ${res.status} code ${code}`);
       if (res.status !== 429 && res.status < 500 && !["4", "80007", "130429", "131056"].includes(code)) break;
@@ -84,6 +85,17 @@ export async function waUpload(pdf: ArrayBuffer | Buffer, name: string): Promise
     console.error(`whatsapp upload: http ${res.status}`);
   } catch { console.error("whatsapp upload: no answer"); }
   return null;
+}
+
+/** Our own number as digits, for wa.me links. Asked from Meta once. */
+let ours = "";
+export async function ourNumber(): Promise<string> {
+  if (ours || !waReady()) return ours;
+  try {
+    const res = await fetch(`${API}/${env("WHATSAPP_PHONE_ID")}?fields=display_phone_number`, { headers: { Authorization: `Bearer ${env("WHATSAPP_TOKEN")}` }, cache: "no-store", signal: AbortSignal.timeout(6_000) });
+    if (res.ok) ours = String((await res.json()).display_phone_number ?? "").replace(/\D/g, "");
+  } catch { console.error("whatsapp number: no answer"); }
+  return ours;
 }
 
 /** Meta's notice, passed on byte for byte with its signature. It must never slow down or break our own work. */

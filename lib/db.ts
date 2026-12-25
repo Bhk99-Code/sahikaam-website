@@ -71,6 +71,12 @@ const MYSQL_SCHEMA = [
     id BIGINT PRIMARY KEY AUTO_INCREMENT, sid VARCHAR(22) NOT NULL, path VARCHAR(191) NOT NULL, utm TEXT, ref VARCHAR(191), device VARCHAR(10), created_at BIGINT NOT NULL, KEY visits_sid (sid), KEY visits_at (created_at)
   ) CHARACTER SET utf8mb4`,
   `CREATE TABLE IF NOT EXISTS sources (ref VARCHAR(36) PRIMARY KEY, utm TEXT NOT NULL, created_at BIGINT NOT NULL) CHARACTER SET utf8mb4`,
+  // wa_sent: every follow-up message. id = the end of its payment button's address (app/ghar-pay), and what Meta's delivered / read notices bring back.
+  // step: 1 = the budget, 2 = the question of the next day, 3 = the word 5 hours after an answer. wamid = WhatsApp's own id, which a press of a button names.
+  `CREATE TABLE IF NOT EXISTS wa_sent (
+    id VARCHAR(40) PRIMARY KEY, who VARCHAR(150) NOT NULL, mobile VARCHAR(20) NOT NULL, lead_id VARCHAR(36) NOT NULL, step INT NOT NULL, wamid VARCHAR(191), sent_at BIGINT NOT NULL,
+    delivered_at BIGINT, read_at BIGINT, failed_at BIGINT, opened_at BIGINT, talk_at BIGINT, stop_at BIGINT
+  ) CHARACTER SET utf8mb4`,
   // The owner's calls to a number from the admin lists. pending_at = Call was pressed and "did you talk?" is not answered yet. result = "talked" or "again".
   `CREATE TABLE IF NOT EXISTS lead_calls (
     mobile VARCHAR(20) PRIMARY KEY, pending_at BIGINT, result VARCHAR(10), result_at BIGINT
@@ -105,6 +111,9 @@ const MIGRATIONS = [
   // WhatsApp follow-up: when the number was given under the WhatsApp line, and which wording it was. NULL = not shown, or a box left empty: never message.
   "ALTER TABLE house_leads ADD COLUMN wa_yes_at BIGINT NULL",
   "ALTER TABLE house_leads ADD COLUMN wa_line VARCHAR(10) NULL",
+  // How the building work is done, as answered on WhatsApp: given (full contract given), togive (still to be given), self.
+  "ALTER TABLE house_leads ADD COLUMN work VARCHAR(10) NULL",
+  "CREATE INDEX wa_sent_mobile ON wa_sent (mobile, sent_at)",
 ];
 
 // SQLite accepts the same statements once the MySQL-only table option is removed.

@@ -92,7 +92,7 @@ export async function findOrCreateUser(id: Identity): Promise<User> {
 }
 
 /** The house-cost page asks for a mobile number and a name, no email. The account only holds the order; nobody is signed in by it. */
-export async function findOrCreatePhoneUser(phone: string, name: string): Promise<User> {
+export async function findOrCreatePhoneUser(phone: string, name: string | null): Promise<User> {
   const find = () => one<User>("SELECT id, email, phone FROM users WHERE phone = ?", [phone]);
   const existing = await find();
   if (existing) return existing;

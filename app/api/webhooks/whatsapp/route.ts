@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { normalizePhone } from "@/lib/auth";
 import { gharReady } from "@/lib/ghar/server";
 import { asked, chat, type In } from "@/lib/ghar/waChat";
-import { answered, startClock } from "@/lib/ghar/waFollow";
+import { noteReply, sentNews, startClock } from "@/lib/ghar/waFollow";
 import { allowed, chatOn, firstTime, forgetSeen, forward, inTurn, isStop, signedByMeta, stopFor, verifyWord, waReady, waSend } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
@@ -33,11 +33,11 @@ async function message(m: any, contact: any, ours: string) {
   try {
     // Stopping works whatever else is switched on or off, and at any age of the notice.
     if (i.id === "stop" || (!i.id && i.text && isStop(i.text, await asked(who)))) {
-      await stopFor(who);
+      await stopFor(who); await noteReply(who, m.context?.id, true);
       await waSend(who, { text: 'ठीक है, अब हम आपको अपनी तरफ़ से कोई संदेश नहीं भेजेंगे।\n\nकभी घर का बजट देखना हो तो यहाँ "बजट" लिखिए।' });
       return;
     }
-    if (mobile) await answered(mobile);
+    await noteReply(who, m.context?.id, false);
     if (!chatOn() || !gharReady() || Date.now() - Number(m.timestamp) * 1000 > 23 * 3_600_000) return; // after 24 hours an answer is not allowed any more
     await chat(who, mobile, i, ours);
   } catch (e: any) { await forgetSeen(m.id).catch(() => {}); throw e; }
@@ -58,6 +58,7 @@ export async function POST(req: Request) {
     }
     // "Stop offers" chosen in WhatsApp's own menu.
     for (const p of v.user_preferences ?? []) if (p.value === "stop") { const w = p.wa_id && normalizePhone(p.wa_id); if (w) jobs.push(stopFor(w)); }
+    for (const s of v.statuses ?? []) jobs.push(sentNews(s.biz_opaque_callback_data, String(s.status)));
     for (const s of v.statuses ?? []) if (s.status === "failed") console.error("whatsapp not delivered: code", Number(s.errors?.[0]?.code) || 0);
   }
   const bad = (await Promise.allSettled(jobs)).filter((r) => r.status === "rejected");

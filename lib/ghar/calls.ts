@@ -2,8 +2,8 @@ import "server-only";
 import { all, one, run } from "@/lib/db";
 
 /** What the owner's lists show about one number: called or not, and written to on WhatsApp or not. Nothing in this file sends anything. */
-export type Marks = { pending: boolean; result: "talked" | "again" | null; at: number | null; messages: number; chat: boolean };
-export const NO_MARKS: Marks = { pending: false, result: null, at: null, messages: 0, chat: false };
+export type Marks = { pending: boolean; result: "talked" | "again" | null; at: number | null; messages: number; chat: boolean; work: string | null };
+export const NO_MARKS: Marks = { pending: false, result: null, at: null, messages: 0, chat: false, work: null };
 
 export async function marksOf(mobiles: string[]): Promise<Map<string, Marks>> {
   const out = new Map<string, Marks>(), list = [...new Set(mobiles.filter(Boolean))];
@@ -11,8 +11,9 @@ export async function marksOf(mobiles: string[]): Promise<Map<string, Marks>> {
   const spots = list.map(() => "?").join(", "), m = (k: string) => { const v = out.get(k) ?? { ...NO_MARKS }; out.set(k, v); return v; };
   for (const r of await all<any>(`SELECT mobile, pending_at, result, result_at FROM lead_calls WHERE mobile IN (${spots})`, list))
     Object.assign(m(r.mobile), { pending: r.pending_at != null, result: r.result === "talked" || r.result === "again" ? r.result : null, at: r.result_at != null ? Number(r.result_at) : null });
-  // step = follow-up messages handed to WhatsApp. The one that WhatsApp refused ("error …") did not go.
-  for (const r of await all<any>(`SELECT mobile, step, ended FROM wa_chain WHERE step > 0 AND mobile IN (${spots})`, list)) m(r.mobile).messages = Number(r.step) - (String(r.ended ?? "").startsWith("error") ? 1 : 0);
+  // Follow-up messages handed to WhatsApp, without those it could not deliver.
+  for (const r of await all<any>(`SELECT mobile, COUNT(*) AS n FROM wa_sent WHERE failed_at IS NULL AND mobile IN (${spots}) GROUP BY mobile`, list)) m(r.mobile).messages = Number(r.n);
+  for (const r of await all<any>(`SELECT mobile, work FROM house_leads WHERE work IS NOT NULL AND mobile IN (${spots}) ORDER BY created_at`, list)) m(r.mobile).work = r.work;
   for (const r of await all<any>(`SELECT who FROM wa_chats WHERE who IN (${spots})`, list)) m(r.who).chat = true;
   return out;
 }

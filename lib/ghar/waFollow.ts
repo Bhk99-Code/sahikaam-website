@@ -1,27 +1,28 @@
 import "server-only";
-import fs from "fs";
-import path from "path";
+import crypto from "crypto";
 import { all, one, run } from "@/lib/db";
-import { gharDir } from "@/lib/storage";
-import { allowed, followOn, type Out, stopped, waReady, waSend, waUpload } from "@/lib/whatsapp";
-import { cityLabel } from "../../public/ghar/cities.js";
-import { GHAR_SLUG } from "./server";
+import { SITE_URL } from "@/lib/env";
+import { allowed, followOn, inTurn, type Out, stopped, waReady, waSend } from "@/lib/whatsapp";
+import { confirmGharOrder } from "./confirm";
+import { GHAR_PRICE, GHAR_SLUG } from "./server";
+import { greeting, nameOf } from "./waName";
 import { lookAtSales, tellOwner } from "./waSale";
-import { houseLine, money } from "./waWords";
+import { homeLine, money, plotLine, WORKS } from "./waWords";
 
 /**
- * For people who gave their number under the WhatsApp line on the form and left without buying:
- *   1. sk_sample_1, 5 minutes later: their budget and the sample report (PDF)
- *   2. sk_last_2, the next day, in the daytime: the last word, only to those who have not answered
- * Never more than these two per number. Before each one it is checked again: switched on, line shown, not on the block list, not bought.
+ * For people who gave their number under the WhatsApp line on the form and left without buying (templates, approved by Meta):
+ *   1. sk_budget_pay, 5 minutes later: their budget and a button that opens the payment for their own report
+ *   2. sk_work_ask, the next day, in the daytime: how is the work being done? Each of the three answers brings its own word (waChat.ts)
+ * For anybody who has written to us, has a budget and has not bought (an ordinary message, inside WhatsApp's 24 hours):
+ *   3. once, about 5 hours after their last word, in the daytime
+ * Never more than these three per number. Before each one it is checked again: switched on, not on the block list, not bought, no question of theirs open.
  */
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR, IST = 5.5 * HOUR;
 const num = (k: string, d: number) => { const v = Number(process.env[k]); return process.env[k] && v >= 0 ? v : d; };
 const firstWait = () => num("WHATSAPP_FIRST_MINUTES", 5) * MIN, lastWait = () => num("WHATSAPP_LAST_HOURS", 24) * HOUR;
-/** What the three buttons of both templates bring back, in their order: yes, a question, no. */
-export const REPLIES = ["yes", "talk", "stop"];
+const nudgeWait = () => num("WHATSAPP_NUDGE_HOURS", 5) * HOUR;
 
-/** The last message goes only between 10 in the morning and 7 in the evening, India time. */
+/** Messages 2 and 3 go only between 10 in the morning and 7 in the evening, India time. */
 export function daytime(t: number) {
   const day = Math.floor((t + IST) / DAY) * DAY - IST, h = (t - day) / HOUR;
   return h < 10 ? day + 10 * HOUR : h < 19 ? t : day + DAY + 10 * HOUR;
@@ -44,45 +45,69 @@ export function startChain(mobile: string, leadId: string, line: string | null, 
   })().catch(() => console.error("wa chain not started"));
 }
 
-/** Somebody who writes to us or presses a button gets no last message. */
-export const answered = (mobile: string) => run("UPDATE wa_chain SET ended = 'reply', next_at = NULL WHERE mobile = ? AND ended IS NULL AND step > 0", [mobile]);
+export const payUrl = (id: string) => `${SITE_URL}/ghar-pay/${id}`;
+/** Sends one follow-up message and keeps it in wa_sent, first, so that Meta's notices about it find it. */
+async function sendKept(who: string, mobile: string, leadId: string, step: number, say: (id: string) => Out) {
+  const id = crypto.randomBytes(12).toString("base64url");
+  await run("INSERT INTO wa_sent (id, who, mobile, lead_id, step, sent_at) VALUES (?, ?, ?, ?, ?, ?)", [id, who, mobile, leadId, step, Date.now()]);
+  const res = await waSend(who, say(id), id);
+  if (res.id) await run("UPDATE wa_sent SET wamid = ? WHERE id = ?", [res.id, id]);
+  else if (!res.ok && res.code !== "timeout") await run("DELETE FROM wa_sent WHERE id = ?", [id]);
+  return res;
+}
+/** Meta says one of them arrived, was read, or could not be delivered. */
+export async function sentNews(id: unknown, status: string) {
+  const col = ({ delivered: "delivered_at", read: "read_at", failed: "failed_at" } as Record<string, string>)[status];
+  if (col && typeof id === "string" && /^[\w-]{16}$/.test(id)) await run(`UPDATE wa_sent SET ${col} = ? WHERE id = ? AND ${col} IS NULL`, [Date.now(), id]);
+}
+/** The person answered: noted on the message whose button was pressed, else on the last one they got. */
+export async function noteReply(who: string, wamid: unknown, stop: boolean) {
+  const col = stop ? "stop_at" : "talk_at", rows = await all<{ id: string; wamid: string | null }>("SELECT id, wamid FROM wa_sent WHERE who = ? AND sent_at > ? ORDER BY sent_at DESC", [who, Date.now() - 30 * DAY]);
+  const r = rows.find((x) => x.wamid && x.wamid === wamid) ?? rows[0];
+  if (r) await run(`UPDATE wa_sent SET ${col} = ? WHERE id = ? AND ${col} IS NULL`, [Date.now(), r.id]);
+}
 
-/** The sample report, put with Meta once a week (Meta keeps a file for 30 days). */
-let sample: { id: string; at: number } | null = null;
-async function sampleFile() {
-  const f = path.join(gharDir(), "sample-report.pdf"), name = "1000-sqft-namuna-report.pdf";
-  if (!sample || Date.now() - sample.at > 7 * DAY) { const id = fs.existsSync(f) ? await waUpload(await fs.promises.readFile(f), name) : null; sample = id ? { id, at: Date.now() } : null; }
-  return sample && { id: sample.id, name };
+/** Bought on the page or in a chat, with any house. An open payment link is asked from Razorpay first. */
+async function bought(mobile: string) {
+  for (const s of await all<{ order_id: string }>("SELECT s.order_id FROM wa_sales s JOIN house_leads l ON l.order_id = s.order_id JOIN orders o ON o.id = s.order_id WHERE l.mobile = ? AND o.status <> 'paid' AND s.created_at > ?", [mobile, Date.now() - 3 * DAY])) await confirmGharOrder(s.order_id);
+  return Boolean(await one("SELECT o.id FROM house_leads l JOIN orders o ON o.id = l.order_id WHERE l.mobile = ? AND o.product_slug = ? AND o.status = 'paid'", [mobile, GHAR_SLUG]));
+}
+
+type Chat = { q?: string; human?: number; heard?: number; sentAt?: number; nudged?: number; lead?: string; mobile?: string; work?: string };
+async function chatOf(who: string): Promise<Chat> { try { return JSON.parse((await one<{ state: string }>("SELECT state FROM wa_chats WHERE who = ?", [who]))?.state ?? "{}"); } catch { return {}; } }
+/** The question of the next day waits while a question of theirs is open, and 12 hours after the last word between us. Null = it may go. */
+async function holdUntil(mobile: string, now: number): Promise<number | null> {
+  const s = await chatOf(mobile), heard = s.heard ?? 0, open = Math.max(s.human ?? 0, s.q === "ask" ? heard + DAY : 0), t = Math.max(open, heard + 12 * HOUR, (s.nudged ?? 0) + 12 * HOUR);
+  return t > now ? daytime(t) : null;
 }
 
 /** Token gone, not allowed, no payment method, number not registered, template not approved or not matching. */
 const OURS = new Set(["10", "190", "200", "368", "131005", "131042", "131045", "133010", "132000", "132001", "132005", "132007", "132012", "132015", "132016"]);
 let told = 0;
-type Row = { mobile: string; lead_id: string; step: number; next_at: number };
+type Row = { mobile: string; lead_id: string; step: number; next_at: number; created_at: number };
 export async function sendDue() {
   if (!followOn()) return;
-  for (const r of await all<Row>("SELECT mobile, lead_id, step, next_at FROM wa_chain WHERE ended IS NULL AND next_at <= ? ORDER BY next_at LIMIT 50", [Date.now()])) {
+  for (const r of await all<Row>("SELECT mobile, lead_id, step, next_at, created_at FROM wa_chain WHERE ended IS NULL AND next_at <= ? ORDER BY next_at LIMIT 50", [Date.now()])) {
     const now = Date.now(), step = Number(r.step), end = (why: string) => run("UPDATE wa_chain SET ended = ?, next_at = NULL WHERE mobile = ? AND ended IS NULL", [why, r.mobile]);
     const lead = await one<{ answers: string; low: number; high: number; wa_line: string | null }>("SELECT answers, low, high, wa_line FROM house_leads WHERE id = ?", [r.lead_id]);
     if (!lead?.wa_line) { await end("no line"); continue; }
     if (!allowed(r.mobile)) { await end("test"); continue; } // WHATSAPP_ONLY is set
     if (await stopped(r.mobile)) { await end("stop"); continue; }
-    // Every report this number ever paid for counts, on the page or in a chat.
-    if (await one("SELECT o.id FROM house_leads l JOIN orders o ON o.id = l.order_id WHERE l.mobile = ? AND o.product_slug = ? AND o.status = 'paid'", [r.mobile, GHAR_SLUG])) { await end("bought"); continue; }
+    if (await bought(r.mobile)) { await end("bought"); continue; }
     // Switched off or broken for a while: a message that comes hours late only surprises people.
     if (now - Number(r.next_at) > (step ? DAY : 3 * HOUR)) { await end("late"); continue; }
     if (step && daytime(now) !== now) { await run("UPDATE wa_chain SET next_at = ? WHERE mobile = ? AND step = ?", [daytime(now), r.mobile, step]); continue; }
-    const a = JSON.parse(lead.answers);
-    let out: Out = { template: "sk_last_2", vars: [cityLabel(a.city, "hi", true)], replies: REPLIES };
-    if (!step) {
-      const file = await sampleFile();
-      if (!file) { console.error("wa follow-up: sample-report.pdf is missing or Meta did not take it"); return; }
-      out = { template: "sk_sample_1", vars: [money(Number(lead.low), Number(lead.high)), houseLine(a, cityLabel(a.city, "hi", true))], file, replies: REPLIES };
+    if (step) {
+      if ((await chatOf(r.mobile)).work) { await end("answered"); continue; }
+      const later = await holdUntil(r.mobile, now);
+      if (later) { if (later > Number(r.created_at) + 7 * DAY) await end("late"); else await run("UPDATE wa_chain SET next_at = ? WHERE mobile = ? AND step = ?", [later, r.mobile, step]); continue; }
     }
+    const a = JSON.parse(lead.answers), hello = greeting(await nameOf(r.mobile));
+    const say = (id: string): Out => step ? { template: "sk_work_ask", vars: [hello, plotLine(a)], replies: WORKS.map(([w]) => `work:${w}`) } : { template: "sk_budget_pay", vars: [hello, homeLine(a), money(Number(lead.low), Number(lead.high))], end: id, replies: ["talk", "stop"] };
     // Claimed before it is sent, so nothing can go twice.
     const next = step ? null : daytime(now + lastWait());
     if (!(await run("UPDATE wa_chain SET step = ?, next_at = ?, ended = ? WHERE mobile = ? AND step = ? AND ended IS NULL", [step + 1, next, next ? null : "done", r.mobile, step])).changes) continue;
-    const res = await waSend(r.mobile, out);
+    const res = await sendKept(r.mobile, r.mobile, r.lead_id, step + 1, say);
     if (!res.ok && OURS.has(res.code ?? "")) {
       // Our account's fault, not this person's: put it back, tell the owner, try the rest later.
       await run("UPDATE wa_chain SET step = ?, next_at = ?, ended = NULL WHERE mobile = ?", [step, r.next_at, r.mobile]);
@@ -93,11 +118,32 @@ export async function sendDue() {
   }
 }
 
+/** Message 3. WhatsApp lets us write freely for 24 hours after somebody's last word, so this one needs no template. */
+export async function sendNudges() {
+  const at = Date.now();
+  if (!followOn() || daytime(at) !== at) return;
+  for (const { who } of await all<{ who: string }>("SELECT who FROM wa_chats WHERE updated_at > ? AND updated_at <= ? ORDER BY updated_at LIMIT 500", [at - 23.5 * HOUR, at - nudgeWait()])) {
+    const first = await chatOf(who);
+    if (first.nudged || !first.lead || !allowed(who)) continue;
+    await inTurn(who, async () => {
+      const now = Date.now(), s = await chatOf(who), heard = s.heard ?? 0;
+      if (s.nudged || s.work || !s.lead || !s.mobile || s.q === "ask" || (s.human ?? 0) > now || now - Math.max(heard, s.sentAt ?? 0) < nudgeWait() || now - heard > 23.5 * HOUR) return;
+      if ((await stopped(who)) || (await stopped(s.mobile))) return;
+      if (await bought(s.mobile)) { await run("UPDATE wa_chats SET state = ? WHERE who = ?", [JSON.stringify({ ...s, nudged: now }), who]); return; } // settled: Razorpay is not asked again every half minute
+      const lead = await one<{ answers: string }>("SELECT answers FROM house_leads WHERE id = ?", [s.lead]);
+      if (!lead) return;
+      const hello = greeting(await nameOf(s.mobile)), a = JSON.parse(lead.answers);
+      await run("UPDATE wa_chats SET state = ? WHERE who = ?", [JSON.stringify({ ...s, nudged: now }), who]); // before it is sent, so it cannot go twice
+      await sendKept(who, s.mobile, s.lead, 3, (id) => ({ body: `नमस्ते ${hello}, क्या आपने देखा कि आपके ${plotLine(a)} घर में सरिया कितने किलो, सीमेंट कितनी बोरी और टाइल्स कितनी लगेंगी?\n\nयह गिनती पहले से हाथ में हो, तो ठेकेदार से बात करना और सामान मँगाना दोनों आसान रहता है। आपके घर का पूरा हिसाब ₹${GHAR_PRICE} की रिपोर्ट में मिल जाएगा।`, link: `₹${GHAR_PRICE} में रिपोर्ट`, url: payUrl(id), footer: "संदेश बंद करने के लिए STOP लिखिए" }));
+    });
+  }
+}
+
 export async function tick() {
   const g = globalThis as any;
   if (g.__waBusy) return; g.__waBusy = true;
   try {
-    await sendDue(); await lookAtSales();
+    await sendDue(); await sendNudges(); await lookAtSales();
     await run("DELETE FROM wa_seen WHERE seen_at < ?", [Date.now() - 9 * DAY]);
     await run("DELETE FROM wa_chats WHERE updated_at < ?", [Date.now() - 180 * DAY]);
     await run("DELETE FROM wa_forms WHERE made_at < ?", [Date.now() - 180 * DAY]);

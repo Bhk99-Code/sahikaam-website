@@ -53,10 +53,15 @@ export function houseExample(): { house: string; city: string; low: string; high
 }
 
 /** The finished report as one self-contained page (style and logo inside it). */
+/** The customer's line on the first page. Without a name the line is left out, and withName puts it in later. */
+const WHO = /<p class="who">[\s\S]*?<\/p>|<!--who-->/;
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+/** A kept report with another name on it. Nothing else in it changes, so its rates stay those of the day of sale. */
+export const withName = (html: string, name: string) => html.replace(WHO, () => `<p class="who">${html.includes('<html lang="en">') ? "Customer" : "ग्राहक"}: <b>${esc(name)}</b></p>`);
 export function reportPage(a: Answers, name: string, lang: "hi" | "en") {
   const logo = "data:image/svg+xml;base64," + Buffer.from(fs.readFileSync(path.join(process.cwd(), "public", "ghar", "logo.svg"))).toString("base64");
   const body = reportBody(quoteFor(rules(), a), name, cityLabel(a.city, lang), savings(), JSON.parse(text("report-en.json")), lang).replaceAll('src="logo.svg"', `src="${logo}"`);
-  return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title>SahiKaam ghar kharch report</title><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700;800&display=block"><style>${text("report.css")}</style></head><body>${body}</body></html>`;
+  return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title>SahiKaam ghar kharch report</title><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700;800&display=block"><style>${text("report.css")}</style></head><body>${name ? body : body.replace(WHO, "<!--who-->")}</body></html>`;
 }
 
 /** The kept report as the buyer sees it: the cover picture goes in only now, so it is not stored again with every order. */

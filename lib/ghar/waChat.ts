@@ -12,16 +12,18 @@ import { POPULAR, STATES, T } from "../../public/ghar/words.js";
 import { confirmGharOrder } from "./confirm";
 import { quoteFor } from "./quote.js";
 import { type Answers, cleanAnswers, GHAR_PRICE, rules, saveLead } from "./server";
-import { lastSale, look, papers, sendAgain, startSale, tellOwner } from "./waSale";
-import { count, floorName, houseLine, money, plot, storeys, tidy } from "./waWords";
+import { payUrl } from "./waFollow";
+import { cleanName, nameOf } from "./waName";
+import { lastSale, lookNow, papers, rename, sendAgain, sendReport, startSale, tellOwner, wakeSales } from "./waSale";
+import { count, floorName, houseLine, money, plot, storeys, tidy, type Work, WORK_SAYS, workOf, WORKS } from "./waWords";
 
 /**
  * The house budget inside a WhatsApp chat, then the ₹499 report with a payment link.
  * A button opens one page with every question on it (app/ghar-chat); sent off, the budget comes into the chat. Who would rather write gets three
- * questions here: city, plot, bedrooms. Buttons and lists bring back an id like "floors:2"; an old one pressed later simply changes that answer.
+ * questions here: city, plot, bedrooms. Whoever filled the form on the site is asked nothing again: their house is taken from there. Buttons and lists bring back an id like "floors:2"; an old one pressed later simply changes that answer.
  */
 type Key = "city" | "plot" | "floors" | "beds" | "cars" | "size" | "balconies" | "extra" | "wall";
-type State = { a: Partial<Answers>; q?: Key | "mobile" | "name" | "ask"; lead?: string; mobile?: string; miss?: number; human?: number; form?: { id: string; at: number }; heard?: number; ours?: string; sentAt?: number; sum?: { money: string; house: string } }; // heard = their last word, ours = our own number
+type State = { a: Partial<Answers>; q?: Key | "mobile" | "rname" | "ask" | "work"; lead?: string; mobile?: string; miss?: number; human?: number; form?: { id: string; at: number }; heard?: number; ours?: string; sentAt?: number; sum?: { money: string; house: string }; pname?: string; order?: string; renamed?: string; nudged?: number; work?: Work }; // heard = their last word, ours = our own number, pname = the name on their WhatsApp, order = whose report gets a new name, nudged = when message 3 went, work = how the building work is done
 export type In = { id?: string; text?: string; loc?: { lat: number; lon: number }; other?: boolean; name?: string };
 
 const ORDER: Key[] = ["city", "plot", "beds"];
@@ -105,10 +107,22 @@ async function formUrl(s: State, who: string) {
   }
   return `${SITE_URL}/ghar-chat/${s.form.id}`;
 }
-/** The first word to everybody: the button opens the form, and a city written instead starts the three questions. */
+/** The house this number gave on the site, or in the chat. Null when there is none, or its report is bought. */
+async function known(s: State) {
+  if (!s.mobile) return null;
+  const l = await one<{ id: string; answers: string; low: number; high: number }>("SELECT id, answers, low, high FROM house_leads WHERE mobile = ? AND parent_id IS NULL AND (source IS NULL OR source <> 'again') AND created_at > ? ORDER BY created_at DESC LIMIT 1", [s.mobile, Date.now() - 180 * 24 * 3_600_000]);
+  if (!l || (await one("SELECT o.id FROM house_leads l JOIN orders o ON o.id = l.order_id WHERE l.mobile = ? AND l.answers = ? AND o.status = 'paid'", [s.mobile, l.answers]))) return null;
+  return { ...l, a: JSON.parse(l.answers) as Answers };
+}
+/** The first word. Whoever we know a house of sees its budget. Everybody else: the button opens the form, and a city written instead starts the three questions. */
 async function hello(s: State, who: string): Promise<Out[]> {
+  const l = await known(s);
+  if (l) {
+    s.a = l.a; s.lead = l.id; s.q = undefined; s.miss = 0;
+    return [{ body: `नमस्ते, यह SahiKaam है। मैं अपने आप जवाब देने वाला सहायक हूँ।\n\n*आपके घर का बजट: ${money(Number(l.low), Number(l.high))}*\n${houseLine(l.a, cityHi(l.a.city, true))}\n\nसीमेंट, सरिया, टाइल्स से लेकर मज़दूरी तक, हर चीज़ की गिनती और खर्च ₹${GHAR_PRICE} की रिपोर्ट में है।\n\nयह बिना नक्शे का मोटा खर्च है, कोटेशन नहीं।`, buttons: MENU }];
+  }
   s.a = {}; s.lead = undefined; s.q = "city"; s.miss = 0;
-  return [{ body: 'नमस्ते, यह SahiKaam है। मैं अपने आप जवाब देने वाला सहायक हूँ।\n\nअपने घर का बजट देखिए, एकदम मुफ़्त। नीचे का बटन दबाकर सब एक साथ चुनिए, बजट इसी चैट में आएगा।\n\nलिखकर बताना हो तो अपने शहर का नाम यहीं लिखिए। कुछ पूछना हो तो "सवाल" लिखिए।', link: "घर की जानकारी भरिए", url: await formUrl(s, who), footer: "नंबर और जवाब हम रखते हैं: sahikaam.com/privacy" }];
+  return [{ body: 'नमस्ते, यह SahiKaam है। मैं अपने आप जवाब देने वाला सहायक हूँ।\n\nअपने घर का बजट देखिए। नीचे का बटन दबाकर सब एक साथ चुनिए, बजट इसी चैट में आएगा।\n\nलिखकर बताना हो तो अपने शहर का नाम यहीं लिखिए। कुछ पूछना हो तो "सवाल" लिखिए।', link: "घर की जानकारी भरिए", url: await formUrl(s, who), footer: "नंबर और जवाब हम रखते हैं: sahikaam.com/privacy" }];
 }
 const MENU: [string, string][] = [["report", `₹${GHAR_PRICE} की रिपोर्ट`], ["edit", "जवाब बदलिए"], TALK];
 
@@ -129,29 +143,35 @@ async function budget(s: State, who: string): Promise<Out[]> {
 
 const edits = (a: Answers): Out => ({ body: "क्या बदलना है?", open: "बदलिए", rows: ([["city", "शहर", cityHi(a.city)], ["plot", "प्लॉट", `${a.w}×${a.l} फुट`], ["floors", "मंज़िल", floorName(a.floors)], ["beds", "बेडरूम", String(a.beds)], ["cars", "कार पार्किंग", no(a.cars, "कार")], ["size", "कमरों का साइज़", hi(T.sizes[a.size])], ["balconies", "बालकनी", no(a.balconies, "बालकनी")], ["extra", "अलग बाथरूम", no(a.extra, "बाथरूम")], ["wall", "बाउंड्री वॉल", hi(T.walls[a.wall])]] as [string, string, string][]).map(([k, t, d]) => [`edit:${k}`, t, d]) });
 
-function report(s: State, i: In): Out[] {
-  s.q = "name";
-  const p = papers().map((d) => d.hi).join(", "), nm = (i.name ?? "").replace(/\s+/g, " ").trim();
-  const body = `₹${GHAR_PRICE} की रिपोर्ट में आपके इसी घर का पूरा हिसाब है: सीमेंट, सरिया, ईंट, टाइल, बिजली और प्लंबिंग की हर चीज़ की गिनती, रेट और रकम। सामान और मज़दूरी अलग-अलग।${p ? `\n\nसाथ में: ${p}।` : ""}\n\nरिपोर्ट किस नाम से बनाएँ? नाम लिखिए।`;
-  return [nm && [...nm].length <= 20 && /\p{L}/u.test(nm) ? { body, buttons: [["name", nm]] } : { text: body }];
-}
-
-async function pay(s: State, who: string, name: string): Promise<Out[]> {
+/** The link to pay. Nothing is asked before it: a missing name is no reason to stop, and the report can get another name after payment. */
+async function pay(s: State, who: string): Promise<Out[]> {
   s.q = undefined;
   if (!s.lead || !s.mobile) return hello(s, who);
   if (!(await hit(`wa-pay:${who}`.slice(0, 190), 10, 24 * 3_600_000))) return [{ body: "आज कई लिंक बन चुके हैं। सवाल हो तो नीचे बटन दबाइए।", buttons: [TALK] }];
   let r: Awaited<ReturnType<typeof startSale>> = null;
-  try { r = await startSale(who, s.mobile, s.lead, name); } catch (e: any) { console.error("wa pay", e?.message); }
+  try { r = await startSale(who, s.mobile, s.lead, (await nameOf(s.mobile)) ?? s.pname ?? null); } catch (e: any) { console.error("wa pay", e?.message); }
   if (!r) return [{ body: "पेमेंट का लिंक अभी नहीं बन पाया। थोड़ी देर बाद फिर कोशिश कीजिए।", buttons: [["report", "फिर कोशिश कीजिए"], TALK] }];
   if ("paid" in r) { const o = await sendAgain(who, r.paid); return o ? [o] : hello(s, who); }
-  return [{ body: `${name}, आपके घर की पूरी रिपोर्ट के लिए ₹${GHAR_PRICE} का पेमेंट यहाँ कीजिए। UPI, कार्ड, सब चलेगा।\n\nपेमेंट होते ही रिपोर्ट इसी चैट में आ जाएगी। न आए तो "पेमेंट हो गया" लिखिए।`, link: `₹${GHAR_PRICE} पेमेंट करें`, url: r.url, footer: "पेमेंट Razorpay पर होगा" }];
+  const p = papers().map((d) => d.hi).join(", ");
+  return [{ body: `₹${GHAR_PRICE} की रिपोर्ट में आपके इसी घर का पूरा हिसाब है: सीमेंट, सरिया, ईंट, टाइल, बिजली और प्लंबिंग की हर चीज़ की गिनती, रेट और रकम। सामान और मज़दूरी अलग-अलग।${p ? `\n\nसाथ में: ${p}।` : ""}\n\nपेमेंट यहाँ कीजिए। UPI, कार्ड, सब चलेगा। पेमेंट होते ही रिपोर्ट इसी चैट में आ जाएगी। न आए तो "पेमेंट हो गया" लिखिए।`, link: `₹${GHAR_PRICE} पेमेंट करें`, url: r.url, footer: "पेमेंट Razorpay पर होगा" }];
+}
+
+/** One of the three answers: kept with the house, for the owner's list, and answered with the button for this house's payment. */
+async function work(s: State, who: string, w: Work): Promise<Out[]> {
+  s.q = undefined; s.work = w;
+  const m = await one<{ id: string; lead_id: string }>("SELECT id, lead_id FROM wa_sent WHERE who = ? AND step = 2 ORDER BY sent_at DESC LIMIT 1", [who]);
+  if (!m) { const l = await known(s); if (l) { s.a = l.a; s.lead = l.id; } return s.lead ? [{ text: WORK_SAYS[w] }, ...(await pay(s, who))] : hello(s, who); }
+  s.lead = m.lead_id;
+  const l = await one<{ answers: string }>("SELECT answers FROM house_leads WHERE id = ?", [m.lead_id]); if (l) s.a = JSON.parse(l.answers);
+  await run("UPDATE house_leads SET work = ? WHERE id = ?", [w, m.lead_id]);
+  return [{ body: WORK_SAYS[w], link: `₹${GHAR_PRICE} में रिपोर्ट`, url: payUrl(m.id), footer: "पेमेंट होते ही रिपोर्ट यहीं मिलेगी" }];
 }
 
 /** One message in, our answers out. The state is changed in place. */
 export async function answer(s: State, who: string, i: In): Promise<Out[]> {
   const id = i.id ?? "", text = (i.text ?? "").trim(), now = Date.now();
   const [k, v] = id.includes(":") ? [id.slice(0, id.indexOf(":")), id.slice(id.indexOf(":") + 1)] : [id, ""];
-  if (k === "talk" || (!id && s.q !== "ask" && s.q !== "name" && ASK_WORDS.test(text))) { s.q = "ask"; s.human = undefined; return [{ text: "अपना सवाल यहीं लिखिए। SahiKaam की टीम जवाब देगी।" }]; }
+  if (k === "talk" || (!id && s.q !== "ask" && s.q !== "rname" && ASK_WORDS.test(text))) { s.q = "ask"; s.human = undefined; return [{ text: "अपना सवाल यहीं लिखिए। SahiKaam की टीम जवाब देगी।" }]; }
   if (s.q === "ask" && !id) {
     if (!text && !i.other) return [];
     s.q = undefined; s.human = now + 48 * 3_600_000;
@@ -161,7 +181,7 @@ export async function answer(s: State, who: string, i: In): Promise<Out[]> {
   if (!id && PAY_WORDS.test(text)) {
     const sale = await lastSale(who);
     if (sale) {
-      if (await confirmGharOrder(sale.order_id)) { if (sale.sent_at) { const o = await sendAgain(who, sale.order_id); if (o) return [o]; } void look({ ...sale, next_at: sale.next_at }).catch(() => {}); return [{ text: "पेमेंट मिल गया है। रिपोर्ट भेज रहे हैं।" }]; }
+      if (await confirmGharOrder(sale.order_id)) { if (sale.sent_at) { const o = await sendAgain(who, sale.order_id); if (o) return [o]; } return [{ text: "पेमेंट मिल गया है। रिपोर्ट भेज रहे हैं।" }]; }
       if (now < Number(sale.expires_at)) return [{ body: "पेमेंट अभी हमें नहीं दिखा। बैंक से आने में कुछ मिनट लग सकते हैं, और दिखते ही रिपोर्ट अपने आप आ जाएगी।\n\nपेमेंट नहीं किया हो तो यहाँ कीजिए।", link: `₹${GHAR_PRICE} पेमेंट करें`, url: sale.url }];
     }
   }
@@ -169,26 +189,42 @@ export async function answer(s: State, who: string, i: In): Promise<Out[]> {
   if (!id && s.human && now < s.human) { if (!START_WORDS.test(text)) return []; s.human = undefined; }
   if (id) s.human = undefined;
 
-  // "हाँ, रिपोर्ट चाहिए" under our template: the plot and rooms are known from the form.
-  if (k === "yes") {
-    const l = s.mobile ? await one<{ id: string; answers: string; low: number; high: number }>("SELECT id, answers, low, high FROM house_leads WHERE mobile = ? AND wa_line IS NOT NULL AND parent_id IS NULL ORDER BY created_at DESC LIMIT 1", [s.mobile]) : null;
-    if (!l) { if (s.lead) return report(s, i); return hello(s, who); }
-    const a = JSON.parse(l.answers) as Answers; s.a = a; s.lead = l.id; s.q = undefined;
-    return [{ body: `बढ़िया। रिपोर्ट इसी घर की बनेगी:\n\n${houseLine(a, cityHi(a.city, true))}\n${[a.cars && `${a.cars} कार की पार्किंग`, a.floors !== 1 && a.balconies && `${a.balconies} बालकनी`].filter(Boolean).join(", ") || "बिना कार पार्किंग"}\nबजट: ${money(Number(l.low), Number(l.high))}\n\nसब सही है?`, buttons: [["report", "हाँ, सही है"], ["edit", "जवाब बदलिए"], TALK] }];
+  // The three answers to "how is the work being done?", tapped or typed. What is not clear goes to a person.
+  if (k === "work" || (s.q === "work" && !id)) {
+    const w = k === "work" ? WORKS.find((x) => x[0] === v)?.[0] ?? null : workOf(text);
+    if (w) return work(s, who, w);
+    s.q = undefined;
+    if (!HI.test(text) && !START_WORDS.test(text)) {
+      if (!text && !i.other) return [];
+      s.human = now + 48 * 3_600_000;
+      await tellOwner("WhatsApp: an answer that needs you", `From: ${s.mobile ?? "number hidden"}${i.name ? ` (${i.name})` : ""}\n\nWe asked how the building work is being done. The answer:\n\n${text.slice(0, 1500) || "(a voice note or a picture, see WhatsApp)"}\n\nAnswer it in the dashboard's WhatsApp inbox within 24 hours.`);
+      return [{ text: "आपकी बात मिल गई। जवाब इसी चैट में आएगा।" }];
+    }
   }
   if (k === "go") return hello(s, who);
-  if (k === "report") return s.lead ? report(s, i) : hello(s, who);
+  if (k === "report" || k === "yes" || k === "name") {
+    const l = s.lead && k !== "yes" ? null : await known(s);
+    if (l) { s.a = l.a; s.lead = l.id; }
+    return s.lead ? pay(s, who) : hello(s, who);
+  }
+  if (k === "papers") { const sale = await lastSale(who), o = sale?.sent_at ? await sendAgain(who, sale.order_id) : null; return o ? [o] : []; } // not sent yet: wakeSales sends it now
+  if (k === "rname") { s.q = "rname"; s.order = v; return [{ text: "रिपोर्ट पर जो नाम चाहिए, वह यहीं लिखिए।" }]; }
+  if (s.q === "rname" && !id && text) {
+    const name = text.replace(/[<>*_~`]/g, "").replace(/\s+/g, " ").trim().slice(0, 60), order = s.order ?? "";
+    if (!/\p{L}/u.test(name)) return [{ text: "नाम समझ नहीं आया। जो नाम चाहिए, वही लिखिए।" }];
+    s.q = undefined; s.order = undefined;
+    if (count(text) === 0) return [{ text: "ठीक है, नाम वही रहेगा।" }];
+    if (!(await rename(who, order, name))) return [{ body: "यह रिपोर्ट नहीं मिली। हमारी टीम से पूछिए।", buttons: [TALK] }];
+    s.renamed = order; // chat() sends the new copy after this answer
+    return [{ text: `नाम बदल दिया: ${name}। नई कॉपी भेज रहे हैं।` }];
+  }
   if (k === "edit") {
     const a = cleanAnswers({ ...START, ...s.a }); if (!a) return hello(s, who);
     if (v && (v === "city" || v === "plot" || v in RANGE)) { s.q = v as Key; return [question(v as Key)]; }
     s.q = undefined;
     return [{ body: 'नीचे का बटन दबाइए। आपके पहले वाले जवाब भरे मिलेंगे, जो बदलना हो बदलकर भेज दीजिए।\n\nयहीं बदलना हो तो "लिस्ट" लिखिए।', link: "जवाब बदलिए", url: await formUrl(s, who) }];
   }
-  if (!id && /^(लिस्ट|list)$/i.test(text) && s.q !== "name") { const a = cleanAnswers({ ...START, ...s.a }); if (a) return [edits(a)]; }
-  if (s.q === "name" && (k === "name" || (!id && text))) {
-    const name = (k === "name" ? i.name ?? "" : text).replace(/\s+/g, " ").trim().slice(0, 60);
-    return /\p{L}/u.test(name) ? pay(s, who, name) : [{ text: "नाम समझ नहीं आया। अपना नाम लिखिए।" }];
-  }
+  if (!id && /^(लिस्ट|list)$/i.test(text)) { const a = cleanAnswers({ ...START, ...s.a }); if (a) return [edits(a)]; }
   if (s.q === "mobile" && !id) {
     const m = normalizePhone(text); if (!m) return [{ text: "यह नंबर सही नहीं लगा। 10 अंक का मोबाइल नंबर लिखिए।" }];
     s.mobile = m; return budget(s, who);
@@ -255,9 +291,16 @@ export async function chat(who: string, mobile: string | null, i: In, ours = "")
   let s: State = { a: {} };
   try { if (row) s = JSON.parse(row.state); } catch { /* unreadable: start again */ }
   if (mobile) s.mobile = mobile;
+  s.pname = cleanName(i.name) ?? s.pname;
+  // Their first word after our question about the work is its answer.
+  const asked2 = await one<{ sent_at: number }>("SELECT sent_at FROM wa_sent WHERE who = ? AND step = 2 ORDER BY sent_at DESC LIMIT 1", [who]);
+  if (asked2 && !s.work && Number(asked2.sent_at) > (s.heard ?? 0) && Date.now() - Number(asked2.sent_at) < 3 * 24 * 3_600_000) { s.q = "work"; s.human = undefined; }
   s.heard = Date.now(); if (ours) s.ours = ours;
-  const out = await answer(s, who, i), kept = JSON.stringify(s);
+  const out = await answer(s, who, i), renamed = s.renamed; delete s.renamed; const kept = JSON.stringify(s);
   if (row) await run("UPDATE wa_chats SET state = ?, updated_at = ? WHERE who = ?", [kept, Date.now(), who]);
   else await run("INSERT INTO wa_chats (who, state, updated_at) VALUES (?, ?, ?)", [who, kept, Date.now()]);
   for (const o of out) if (!(await waSend(who, o)).ok) break;
+  if (renamed) void sendReport(who, renamed).catch(() => console.error("wa renamed report"));
+  // Now that they have written, a paid report that waited for it can go into the chat.
+  if ((await wakeSales(who)) || PAY_WORDS.test(i.text ?? "")) lookNow();
 }

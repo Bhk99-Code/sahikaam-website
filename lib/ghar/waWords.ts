@@ -33,3 +33,27 @@ const FL = (n: number) => (n > 1 ? `G+${n - 1}` : n === 1 ? "सिर्फ़ 
 /** "30×50 का प्लॉट, G+1, 3BHK, नागपुर": the second line of the first template. */
 export const houseLine = (a: { w: number; l: number; floors: number; beds: number }, city: string) => `${a.w}×${a.l} का प्लॉट, ${FL(a.floors)}, ${a.beds}BHK, ${city}`;
 export const floorName = FL;
+type House = { w: number; l: number; floors: number; beds: number };
+/** "30×50, G+1, 3BHK" and "30×50": the house in our own messages, before the word घर. */
+export const homeLine = (a: House) => [`${a.w}×${a.l}`, a.floors > 0 && (a.floors > 1 ? `G+${a.floors - 1}` : "ग्राउंड फ़्लोर"), `${a.beds}BHK`].filter(Boolean).join(", ");
+export const plotLine = (a: House) => `${a.w}×${a.l}`;
+
+/** How the work is done: the three buttons of the next day's question, in their order. */
+export type Work = "given" | "togive" | "self";
+export const WORKS: [Work, string][] = [["given", "ठेका दे दिया"], ["togive", "ठेका देना है"], ["self", "खुद करवा रहे हैं"]];
+/** What each answer brings. The report leaves out a contractor's own profit; report.js says so on its first page. */
+export const WORK_SAYS: Record<Work, string> = {
+  given: "कहीं ठेकेदार ने आपसे ज़्यादा चार्ज तो नहीं किया?\n\n₹499 की रिपोर्ट में आपके घर के सामान और मज़दूरी का खर्च अलग-अलग लिखा है। उसे ठेकेदार के रेट से मिलाकर देख लीजिए। ठेकेदार का मुनाफ़ा इसमें नहीं जुड़ा है।",
+  togive: "जिसे आप काम देने वाले हैं, कहीं वह आपसे ज़्यादा तो नहीं माँग रहा? रेट तय करने से पहले एक बार जाँच लीजिए।\n\n₹499 छोटी रकम है, घर में फ़र्क लाखों का हो सकता है। रिपोर्ट में सामान और मज़दूरी का खर्च अलग-अलग है, ठेकेदार का मुनाफ़ा इसमें नहीं जुड़ा है।",
+  self: "क्या आपने पूरा बजट बना लिया है? कहीं पैसे कम पड़ने से घर आधे में न रुक जाए, इसलिए पहले पूरा खर्च जान लीजिए।\n\n₹499 की रिपोर्ट में हर सामान की गिनती और खर्च है।",
+};
+/** The same three answers typed. Null when it is not clear: then a person answers. */
+export function workOf(s: string): Work | null {
+  const t = tidy(s).replace(/[.,!?।]/g, " ").replace(/\s+/g, " ").trim(), n = t.match(/^(1|2|3)$/);
+  if (n) return WORKS[Number(n[1]) - 1][0];
+  const hits: Work[] = [];
+  if (/(खुद|ख़ुद|khud|swayam|self|अपने आप|मजदूरी पर|मज़दूरी पर|लेबर (रेट|पर)|labou?r (rate|par|pe))/.test(t)) hits.push("self");
+  if (/(नहीं|नही|nahi|nahin|not|अभी तक).*(दिया|diya|given|हुआ|hua)|(दिया|diya|given|हुआ|hua) (नहीं|नही|nahi|nahin)|(देना है|देंगे|देने वाल|देना बाकी|dena hai|denge|dene wal|dena baki|baad me|बाद में)/.test(t)) hits.push("togive");
+  else if (/(दे दिया|दिया है|दे चुके|दिया हुआ|de diya|diya hai|de chuke|diya hua|given|ठेके पर (है|चल)|theke (pe|par) (hai|chal))/.test(t)) hits.push("given");
+  return hits.length === 1 ? hits[0] : null;
+}
