@@ -1,2 +1,2 @@
 export function reportBody(Q: any, who: string, city: string, SAVE: any, EN: any, lang: string): string;
-export function shortBody(Q: any, who: string, city: string, EN: any, lang: string, papers: number): string;
+export function shortBody(Q: any, who: string, city: string, EN: any, lang: string, papers: number, ex?: { Q: any; city: string; plot: string; price: number } | null): string;
