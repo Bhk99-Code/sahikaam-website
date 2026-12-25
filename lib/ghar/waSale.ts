@@ -32,11 +32,11 @@ export async function startSale(who: string, mobile: string, leadId: string, nam
   if (lead.order_id && (await confirmGharOrder(lead.order_id))) return { paid: lead.order_id };
   const html = reportPage(JSON.parse(lead.answers), name, "hi"), now = Date.now();
   // A later link belongs to a copy of the estimate, so the newest copy is the one to look at.
-  const last = await one<Sale & { lead: string }>("SELECT s.*, l.id AS lead FROM wa_sales s JOIN house_leads l ON l.order_id = s.order_id WHERE l.id = ? OR l.parent_id = ? ORDER BY s.created_at DESC LIMIT 1", [lead.id, lead.id]);
+  const last = await one<Sale & { lead_row: string }>("SELECT s.*, l.id AS lead_row FROM wa_sales s JOIN house_leads l ON l.order_id = s.order_id WHERE l.id = ? OR l.parent_id = ? ORDER BY s.created_at DESC LIMIT 1", [lead.id, lead.id]);
   if (last) {
     if (await confirmGharOrder(last.order_id)) return { paid: last.order_id };
     if (Number(last.expires_at) - now > 60 * MIN) {
-      await run("UPDATE house_leads SET name = ?, report_html = ? WHERE id = ?", [name, html, last.lead]);
+      await run("UPDATE house_leads SET name = ?, report_html = ? WHERE id = ?", [name, html, last.lead_row]);
       return { url: last.url };
     }
   }
