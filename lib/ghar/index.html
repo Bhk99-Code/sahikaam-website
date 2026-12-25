@@ -53,7 +53,7 @@
         <p class="lab" data-t="ready">आपके घर का बजट तैयार है</p>
         <p class="big" id="half"></p>
         <div class="f" style="margin-top:16px"><label for="mob" data-t="q_mob">अपना बजट देखने के लिए मोबाइल नंबर लिखिए</label>
-          <input id="mob" name="tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" data-clarity-mask="true"><p class="waline" id="waline" data-t="q_wa">नंबर डालकर आगे बढ़ने पर SahiKaam आपको WhatsApp पर आपका बजट और रिपोर्ट की जानकारी भेजेगा। आप इसे कभी भी बंद कर सकते हैं।</p><small class="waline" data-t="n_mob">OTP नहीं आएगा। इस नंबर पर SahiKaam आपके अंदाज़े और रिपोर्ट के बारे में संपर्क कर सकता है।</small></div>
+          <input id="mob" name="tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" data-clarity-mask="true"><p class="waline" id="waline" data-t="q_wa">नंबर डालकर आगे बढ़ने पर SahiKaam आपको WhatsApp पर आपका बजट और रिपोर्ट की जानकारी भेजेगा। आप इसे कभी भी बंद कर सकते हैं।</p><small class="waline" data-t="n_mob">OTP नहीं आएगा। इस नंबर पर SahiKaam आपके बजट और रिपोर्ट के बारे में संपर्क कर सकता है।</small></div>
         <div class="f"><label for="nm" data-t="q_name">आपका नाम (चाहें तो)</label><input id="nm" name="name" type="text" autocapitalize="words" autocomplete="name" maxlength="60" data-clarity-mask="true"></div>
         <p class="err" id="err2" role="alert" hidden></p>
         <button class="go" data-t="show">मेरा खर्च दिखाइए</button>
@@ -70,7 +70,7 @@
         <div class="facts" id="facts"></div>
         <div class="sheet" id="list"><div class="cols"><span data-t="k_a">चीज़</span><span data-t="k_b">कितनी</span><span data-t="k_c">रेट और रकम</span></div><ul id="sheet"></ul><p class="s" id="lines"></p></div>
         <button type="button" class="link" data-edit data-t="edit">जवाब बदलने हैं</button>
-        <p class="s" data-t="rough">यह बिना नक्शे का अंदाज़ा है, कोटेशन नहीं।</p>
+        <p class="s" data-t="rough">यह हिसाब बिना नक्शे का है, असली खर्च थोड़ा कम या ज़्यादा हो सकता है। यह कोटेशन नहीं है।</p>
       </div>
     </main>
   </div>
@@ -107,7 +107,7 @@
   <h2 data-t="s_h">हर चीज़ का हिसाब हाथ में हो तो खर्च बचता है</h2>
   <p class="lead" data-t="s_lead">पूरा ठेका देने पर ठेकेदार आम तौर पर अपना 10 से 15% जोड़ता है। गिनती हाथ में हो तो सामान आप खुद खरीद सकते हैं और मज़दूरी का ठेका अलग दे सकते हैं।</p>
   <div class="split">
-    <div><ul class="slab" id="slab"></ul><p class="s fine" data-t="s_note">यह निर्माण के काम के अनुभव से निकला अंदाज़ा है, गारंटी नहीं। आपकी बचत घर, शहर और ठेकेदार पर टिकी है।</p></div>
+    <div><ul class="slab" id="slab"></ul><p class="s fine" data-t="s_note">यह निर्माण के काम के अनुभव से निकला हिसाब है, गारंटी नहीं। आपकी बचत घर, शहर और ठेकेदार पर टिकी है।</p></div>
     <ul class="why">
       <li><h3 data-t="w1">माल की बर्बादी कम</h3><p data-t="w1t">कितना सीमेंट, सरिया और टाइल लगेगी, पहले से पता हो तो ज़्यादा माल नहीं आता।</p></li>
       <li><h3 data-t="w2">छोटे सामान पहले से लिखित में</h3><p data-t="w2t">जो चीज़ें एग्रीमेंट में नहीं लिखीं, वही बाद में अलग से पैसे माँगती हैं।</p></li>
@@ -119,7 +119,7 @@
 
 <section class="sec"><div class="w">
   <h2 data-t="f_h" style="margin-bottom:12px">पैसे देने से पहले जान लीजिए</h2>
-  <details open><summary data-t="f1">अंदाज़ा कितना सही है?</summary><p id="f1t"></p></details>
+  <details open><summary data-t="f1">यह हिसाब कितना सही है?</summary><p id="f1t"></p></details>
   <details><summary data-t="f2">इस खर्च में क्या नहीं जुड़ा?</summary><p id="f2t"></p></details>
   <details><summary data-t="f3">रिपोर्ट कब और कैसे मिलेगी?</summary><p data-t="f3t">पैसे देते ही इसी पेज पर डाउनलोड का बटन आएगा। इसी फ़ोन पर पेज दोबारा खोलेंगे तो रिपोर्ट फिर मिल जाएगी, और उसका लिंक अपने WhatsApp पर भी रख सकते हैं। OTP या पासवर्ड नहीं चाहिए।</p></details>
   <details><summary data-t="f4">क्या पैसा वापस हो सकता है?</summary><p data-t="f4t">रिपोर्ट डिजिटल है और तुरंत मिलती है, इसलिए मिलने के बाद ऑर्डर रद्द नहीं होता। पैसा दो बार कटे, या रिपोर्ट न मिले या न खुले और हम उसे ठीक न कर पाएँ, तो 7 दिन के अंदर लिखिए, पैसा वापस होगा।</p></details>

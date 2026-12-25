@@ -27,7 +27,14 @@ export const GHAR_DOCS = [
 
 const dir = path.join(process.cwd(), "lib", "ghar");
 export const text = (f: string) => fs.readFileSync(path.join(dir, f), "utf8");
-const secret = (f: string) => JSON.parse(fs.readFileSync(path.join(gharDir(), f), "utf8"));
+/** The site never says "अंदाज़ा" (the owner's choice); the private files, written earlier, still do in a few notes. */
+const OLD_WORDS: [RegExp, string][] = [
+  [/मुफ़्त अंदाज़ा देखिए/g, "अपने घर की लागत देखिए"], [/फ़ीस, अंदाज़ा/g, "फ़ीस, करीब"], [/बाज़ार के अंदाज़े हैं/g, "बाज़ार के मोटे भाव से लिए हैं"],
+  [/अंदाज़ा कितना सही है/g, "यह हिसाब कितना सही है"], [/यह बिना नक्शे का अंदाज़ा है, कोटेशन नहीं।/g, "यह हिसाब बिना नक्शे का है, असली खर्च थोड़ा कम या ज़्यादा हो सकता है। यह कोटेशन नहीं है।"], [/अंदाज़ा/g, "हिसाब"], [/अंदाज़े/g, "हिसाब"],
+];
+// Some keyboards write ज़ as one letter, some as two: both are met.
+export const ownWords = (s: string) => OLD_WORDS.reduce((t, [r, w]) => t.replace(new RegExp(r.source.replace(/\u091c\u093c|\u095b/g, "(?:\u091c\u093c|\u095b)").replace(/\u092b\u093c|\u095e/g, "(?:\u092b\u093c|\u095e)"), "g"), w), s);
+const secret = (f: string) => JSON.parse(ownWords(fs.readFileSync(path.join(gharDir(), f), "utf8")));
 export const rules = () => secret("rulebook.json");
 export const savings = () => secret("savings.json");
 export const gharReady = () => ["rulebook.json", "savings.json"].every((f) => fs.existsSync(path.join(gharDir(), f)));
