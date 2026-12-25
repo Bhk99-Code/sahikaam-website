@@ -73,7 +73,7 @@ function draw(){
   $('g-mod').innerHTML = T.mods.map((w, i) => `<label><input type="radio" name="mod" id="mod-${i}" value="${i}"${A.extras.includes('modUp') === !!i ? ' checked' : ''}><span>${t(w)}</span></label>`).join('');
   $('docs').innerHTML = T.docs.map(d => `<button type="button" class="btn" disabled><span>${t(d)}</span><span>PDF</span></button>`).join('') + `<p class="s" id="docn"${LIVE && !(B.docs || []).some(Boolean) ? ' hidden' : ''}>${t(T.docn)}</p>`;
   $('f1t').textContent = t(T.f1t); $('f2t').textContent = t(T.f2t);
-  sheet(); slabs(); steps(); answer(); live(); compare(); choice();
+  sheet(); slabs(); steps(); answer(); live(); compare(); choice(); if ($('demo') && view === 'answer') demo();
 }
 function steps(){
   each('[data-step]', e => e.hidden = +e.dataset.step !== step);
@@ -89,7 +89,7 @@ function live(){
 }
 function show(v, focus = true){
   view = v; $('form').hidden = v !== 'form'; $('gate').hidden = v !== 'gate'; $('answer').hidden = v !== 'answer';
-  const got = v === 'answer'; $('first').hidden = got; $('stick').hidden = !got; if (!got) { $('mock').hidden = $('done').hidden = true; }
+  const got = v === 'answer'; $('first').hidden = got; if ($('demo')) { $('demo').hidden = $('kh2').hidden = !got; $('kh1').hidden = got; if (got) demo(); } $('stick').hidden = !got; if (!got) { $('mock').hidden = $('done').hidden = true; }
   $('pay').hidden = !got || !$('mock').hidden || !$('done').hidden;
   slabs(); sheet(); answer(); live();
   if (focus) { $('ask').scrollIntoView({block: 'start'}); if (got) $('answer').focus({preventScroll: true}); }
@@ -111,14 +111,27 @@ function answer(){
 /* free, short and full side by side */
 function compare(){
   if (!$('cmp')) return; const has = LIVE ? (B.docs || []).filter(Boolean).length === 4 : true, mark = (v, on) => `<td${on ? ' class="on"' : ''}><i class="${v ? 'y' : 'n'}" role="img" aria-label="${t(v ? T.yes : T.no)}"></i></td>`;
-  $('cmp').innerHTML = T.cmp.slice(0, has ? undefined : -1).map(([n, ...v]) => `<tr><th scope="row">${t(n)}</th>${v.map((x, i) => mark(x, i === 2)).join('')}</tr>`).join(''); $('o_docs').hidden = !has;
+  $('cmp').innerHTML = T.cmp.slice(0, has ? undefined : -1).map(([n, ...v]) => `<tr><th scope="row">${t(n)}</th>${v.map((x, i) => mark(x, i === 2)).join('')}</tr>`).join('');
 }
 /* a text that follows the choice: kept in the two places the language button reads */
 const put = (key, [hi, en]) => { EN[key] = en; each(`[data-t="${key}"]`, e => { e._hi = hi; e.textContent = L === 'hi' ? hi : en; }); };
 function choice(k = kind){
-  if (!$('pick')) return; kind = k; each('[name=kind]', e => e.checked = e.value === kind); put('p_btn', T.btn(PRICE[kind]));
+  if (!$('pick')) return; kind = k;
   put('m_t', T.mock(PRICE[kind])); if ($('done').hidden) put('d_ok', T.got(PRICE[kind]));
 }
+/* the sliding sample: every page of the full report of a made-up house in another city. Its own small page, fetched only once the budget is on the screen. */
+function demo(){
+  const box = $('demobox'), f = box.firstChild; if (f?.lang === L) return;
+  const n = document.createElement('iframe'); n.lang = L; n.title = t(T.demo); n.src = (LIVE ? '/api/ghar/sample?lang=' : 'sample.html?lang=') + L; box.replaceChildren(n);
+}
+/* a page tapped in the sample fills the screen; the phone's back key closes it again */
+const wide = on => { const f = $('demobox')?.firstChild; if (!f) return; $('demobox').classList.toggle('full', on); document.documentElement.classList.toggle('still', on); f.contentWindow.postMessage({ghar: on ? 'opened' : 'closed'}, location.origin); };
+addEventListener('message', e => {
+  const f = $('demobox')?.firstChild; if (!f || e.source !== f.contentWindow) return; const m = e.data?.ghar;
+  if (m === 'open') { history.pushState({ghar: 1}, ''); wide(true); } else if (m === 'close') { if (history.state?.ghar) history.back(); else wide(false); }
+  else if (m === 'pay') { wide(false); if (history.state?.ghar) history.back(); setTimeout(() => $('kh2').scrollIntoView({block: 'start'}), 60); }
+});
+addEventListener('popstate', () => { if ($('demobox')?.classList.contains('full')) wide(false); });
 function slabs(){
   const on = Q && view === 'answer' ? Q.slab : -1, k = v => v / 1e5;
   $('slab').innerHTML = `<li class="h">${T.slabh.map(h => `<span>${t(h)}</span>`).join('')}</li>` + SAVE.slabs.map((s, i) => `<li${i === on ? ' class="on"' : ''}><span>${t(!s.from ? T.under(k(s.to)) : s.to ? T.band(k(s.from), k(s.to)) : T.over(k(s.from)))}</span><b>${t(T.band(k(s.save[0]), k(s.save[1])))}</b></li>`).join('');
@@ -199,9 +212,10 @@ $('gate').addEventListener('submit', async e => {
 $('pay').addEventListener('submit', e => {
   e.preventDefault();
   fail('err3'); track('InitiateCheckout', {content_name: NAMES[kind], value: window.GHAR_EXT?.total() ?? PRICE[kind], currency: 'INR'});
-  if (LIVE) busy([$('paybtn'), ...document.querySelectorAll('[name=kind]')], () => pay(), 'err3'); else { $('pay').hidden = true; $('mock').hidden = false; }
+  if (LIVE) busy([$('paybtn'), $('payshort')], () => pay(), 'err3'); else { $('pay').hidden = true; $('mock').hidden = false; }
 });
-if ($('pick')) $('pick').addEventListener('change', e => { choice(e.target.value); fail('err3'); });
+/* two buttons, one for each report: the press itself says which one, and the payment opens at once */
+if ($('pick')) $('pick').addEventListener('click', e => { const b = e.target.closest('[data-kind]'); if (b) choice(b.dataset.kind); });
 /* the bar at the foot of the screen rests while the reports themselves are in view */
 if (window.IntersectionObserver) new IntersectionObserver(l => $('stick').style.visibility = l.at(-1).isIntersecting ? 'hidden' : '').observe($('buy'));
 const post = async (u, b) => { const r = await fetch(u, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); if (!r.ok) throw Object.assign(Error(u + ' ' + r.status), r.status === 409 ? {say: T.e_have} : {}); return r.json(); };
@@ -211,7 +225,7 @@ const told = (o, s, e) => { try { fetch('/api/ghar/pay-step', {method: 'POST', k
 const INAPP = /FBAN|FBAV|FB_IAB|Instagram|; wv\)/i.test(navigator.userAgent);
 /* the line above the pay button after an unfinished payment, and the way out when no window shows */
 const line = document.createElement('p'), whole = document.createElement('button'); line.className = 's'; line.id = 'again'; line.setAttribute('role', 'status'); line.hidden = whole.hidden = true; line.style.marginBottom = '12px';
-whole.type = 'button'; whole.id = 'whole'; whole.className = 'link'; $('paybtn').before(line); $('paybtn').after(whole);
+whole.type = 'button'; whole.id = 'whole'; whole.className = 'link'; ($('pick') || $('paybtn')).before(line); ($('pick') || $('paybtn')).after(whole);
 let said = null; const tell = w => { said = w; line.hidden = !w; line.textContent = w ? t(w) : ''; whole.textContent = t(T.whole); };
 whole.onclick = () => { fail('err3'); busy(whole, () => pay(true), 'err3'); };
 /* what is needed to stand here again after Razorpay's page. Only in this tab, and gone once it is paid. */
@@ -265,7 +279,7 @@ const finish = () => {
   $('pay').hidden = $('mock').hidden = true; $('done').hidden = false; $('stick').hidden = true; paid(); $('done').focus(); };
 $('paid').onclick = () => { order = {short: kind === 'short', amount: PRICE[kind]}; finish(); };
 /* the short report is bought and the full one is wanted too: the same form again */
-if ($('more')) $('more').onclick = () => { $('done').hidden = true; $('pay').hidden = $('stick').hidden = false; choice('full'); $('paybtn').focus(); };
+if ($('more')) $('more').onclick = () => { $('done').hidden = true; $('pay').hidden = $('stick').hidden = false; $('payshort').hidden = $('amt2').hidden = true; choice('full'); $('paybtn').focus(); };
 const paid = () => { $('d_h').textContent = t(T.dh($('nm').value.trim())); };
 /* the bought report, drawn in its own style box so it cannot disturb the page */
 let from = 0;

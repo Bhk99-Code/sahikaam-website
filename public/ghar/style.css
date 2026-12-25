@@ -182,3 +182,14 @@ footer a{display:inline-block;padding:8px 9px}
 .pick input:focus-visible+span{outline:3px solid #ff9a6b;outline-offset:2px}
 /* the two reports: a press on one goes straight to its payment */
 #kit .card{margin-top:0}
+
+/* the sliding sample report and the two pay buttons under it */
+.demo{margin:14px -20px 34px;height:min(calc((100vw - 64px)*1.4143 + 62px),760px)}
+.demo iframe{display:block;width:100%;height:100%;border:0}
+.demo.full{position:fixed;inset:0;margin:0;height:auto;z-index:20;background:#fff}
+.still,.still body{overflow:hidden}
+#kh2{scroll-margin-top:16px}
+.pays{text-align:center}
+.pays .go{font-size:21px;line-height:1.3;min-height:72px;padding:14px 18px}
+.pays .alt{width:100%;margin-top:16px;border:2px solid var(--or);background:#fff;font-size:18px;line-height:1.3}
+.pays .amt{margin-top:5px;font-size:16px;line-height:1.3;font-weight:600;color:var(--ink)}

@@ -94,6 +94,20 @@ export function withPicture(html: string) {
   return html.replace("<!--pic-->", () => `<img class="pic" src="data:image/jpeg;base64,${fs.readFileSync(f).toString("base64")}" alt="${alt}"><p class="cap s">${cap}</p>`);
 }
 
+/** The house whose full report slides on the landing page: small, in another city, made up. The visitor's own answers never come here. */
+const SLIDE_HOUSE: Answers = { city: "Bhopal", w: 25, l: 40, floors: 1, beds: 2, cars: 1, balconies: 0, extra: 0, size: 1, wall: 1, extras: [] };
+export function sampleSlides(lang: "hi" | "en") {
+  const css = text("report.css"), at = css.indexOf("@media print{") + 13;
+  let end = at; for (let open = 1; open; end++) open += css[end] === "{" ? 1 : css[end] === "}" ? -1 : 0;
+  // The report's own print rules draw the small A4 pages; without them the same page is laid out for a phone, for the large view.
+  // The home page's own picture (free licence, public/home/CREDITS.txt), never a customer's or a client's house.
+  const pic = `<img class="pic" src="/home/house.jpg" alt=""><p class="cap s">${lang === "en" ? "The picture is only for illustration." : "चित्र सिर्फ़ दिखाने के लिए है।"}</p>`;
+  return reportPage(SLIDE_HOUSE, "", lang).replace("<!--pic-->", pic).replace("<h1>आपके घर का पूरा खर्च</h1>", "<h1>सैंपल घर का पूरा खर्च</h1>").replace("<h1>The full cost of your house</h1>", "<h1>The full cost of the sample house</h1>")
+    .replace(/href="https:\/\/(?!fonts\.)[^"]*"/g, "")
+    .replace("</head>", () => `<style id="a4">${css.slice(at, end - 1)}</style><link rel="stylesheet" href="/ghar/sample.css"></head>`)
+    .replace("</body>", () => '<script src="/ghar/sample.js"></script></body>');
+}
+
 /** HTML to PDF by the small service in services/report-pdf (REPORT_PDF_URL). Null when it is not set up or fails. */
 export async function toPdf(html: string): Promise<ArrayBuffer | null> {
   const url = process.env.REPORT_PDF_URL;

@@ -1,0 +1,28 @@
+/* The sliding sample report on /ghar-kharch (served by /api/ghar/sample). Sizes are in px: the report's own rem changes between the A4 pages and the large view. */
+html,body{height:100%;overflow:hidden;background:transparent}
+main.w{position:absolute;visibility:hidden;left:0;top:0;width:714px;max-width:none;padding:0}
+#strip{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;padding:4px 32px 12px;scrollbar-width:none;overscroll-behavior-x:contain}
+#strip::-webkit-scrollbar{display:none}
+.pg{flex:none;position:relative;overflow:hidden;border-radius:8px;background:#fff;box-shadow:0 0 0 1px #e9cbb9,0 10px 24px -14px #8a3a1499;scroll-snap-align:center;cursor:zoom-in;padding:0;border:0;text-align:left;color:inherit;font:inherit;display:block}
+.pg:focus-visible{outline:3px solid #b83a0a;outline-offset:2px}
+.a4{position:absolute;left:0;top:0;width:794px;height:1123px;padding:0 40px;transform-origin:0 0;pointer-events:none}
+.tag{background:#b83a0a;color:#fff;font:700 31px/1.25 Mukta,"Noto Sans Devanagari",sans-serif;text-align:center;padding:11px 8px;margin:0 -40px 16px}
+.top{display:flex;justify-content:space-between;align-items:center;color:#6d6057;font:600 18px/1.2 Mukta,sans-serif;margin-bottom:10px}.top img{height:34px}
+.a4 .wm i,.lg .wm i{color:rgba(184,58,10,.17)}
+.a4 .wm i{font-size:170px}
+.a4 .sec{margin-top:0}.a4 h2:not(:first-child),.a4 .gap{margin-top:16px}
+#nav{display:flex;justify-content:center;align-items:center;gap:14px;height:44px;font:600 16px/1 Mukta,sans-serif;color:#2b221c}
+#nav button,#bar button{width:44px;height:44px;border:1.5px solid #f2b796;border-radius:50%;background:#fff;color:#b83a0a;padding:0;display:grid;place-items:center;cursor:pointer}
+#nav button:focus-visible,#bar button:focus-visible,#own:focus-visible{outline:3px solid #ff9a6b;outline-offset:2px}
+#dots{display:flex;gap:6px}#dots i{width:7px;height:7px;border-radius:50%;background:#dcb9a5}#dots i.on{background:#b83a0a;transform:scale(1.35)}
+#big{position:fixed;inset:0;background:#fff;display:flex;flex-direction:column}
+#big[hidden]{display:none}
+#bar{flex:none;display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #efe1d6;font:700 17px/1.2 Mukta,sans-serif;color:#2b221c}
+#bar span{flex:1;text-align:center}
+#bar .x{width:auto;border-radius:12px;padding:0 14px;font:700 16px/1 Mukta,sans-serif}
+#page{outline:0;flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.lg{position:relative;max-width:794px;margin:0 auto;padding:0 16px 24px}
+.lg .tag{font-size:17px;margin:0 -16px 12px;padding:9px 12px}
+.lg .wm i{font-size:84px}.lg .sec{margin-top:0}.lg .top{display:none}
+#own{flex:none;border:0;background:#d63c06;color:#fff;font:700 18px/1.25 Mukta,"Noto Sans Devanagari",sans-serif;min-height:56px;padding:10px 16px;margin:0;cursor:pointer}
+main .pic,.a4 .pic{height:600px;object-fit:cover}

@@ -77,18 +77,18 @@
 </header>
 
 <section class="sec kit" id="kit"><div class="w">
-  <h2 data-t="k_h">अपने घर की रिपोर्ट चुनिए</h2>
+  <div id="demo" hidden><h2 data-t="sm_h">पूरी रिपोर्ट ऐसी दिखती है</h2><p class="lead" data-t="sm_p">यह दूसरे मकान की सैंपल रिपोर्ट है, आपके घर की नहीं। पन्ना बड़ा करने के लिए उस पर दबाइए।</p><div class="demo" id="demobox"></div></div>
+  <h2 id="kh1" data-t="k_h">अपने घर की रिपोर्ट</h2><h2 id="kh2" data-t="k_pay" hidden>अपने घर का पूरा हिसाब पाने के लिए पेमेंट कीजिए</h2>
   <div class="split">
     <div>
       <div class="card" id="buy">
         <div id="first"><p style="margin-bottom:14px" data-t="first">रिपोर्ट आपके घर के हिसाब से बनती है, इसलिए पहले 10 सवालों के जवाब दीजिए।</p><a class="btn go" href="#ask" data-t="start">सवाल शुरू कीजिए</a></div>
         <form id="pay" novalidate hidden>
-          <fieldset class="pick" id="pick" aria-label="अपने घर की रिपोर्ट चुनिए">
-            <label><input type="radio" name="kind" value="full" checked><span><b data-t="o_full">पूरे घर की रिपोर्ट</b><em>₹{full}</em><small><span data-t="o_fulls">हर सामान, मज़दूरी और बचत का हिसाब</span><span id="o_docs" data-t="o_docs">, साथ में चारों कागज़</span></small></span></label>
-            <label><input type="radio" name="kind" value="short"><span><b data-t="o_short">सिर्फ़ ढाँचे का सामान</b><em>₹{short}</em><small data-t="o_shorts">सीमेंट, सरिया, ईंट, रेत और गिट्टी, बिना मज़दूरी के</small></span></label>
-          </fieldset>
           <p class="err" id="err3" role="alert" hidden></p>
-          <button class="go" id="paybtn" data-t="p_btn">₹{full} का पेमेंट कीजिए</button>
+          <div class="pays" id="pick">
+            <button class="go" id="paybtn" data-kind="full" aria-describedby="amt1" data-t="p_full">अपने घर की डिटेल्ड रिपोर्ट पाने के लिए यहाँ दबाइए</button><p class="amt" id="amt1">₹{full}</p>
+            <button class="alt" id="payshort" data-kind="short" aria-describedby="amt2" data-t="p_short">छोटी रिपोर्ट, सिर्फ़ ढाँचे का सामान</button><p class="amt" id="amt2">₹{short}</p>
+          </div>
           <p class="s fine" data-t="p_fine">UPI, कार्ड और नेट बैंकिंग। अकाउंट नहीं बनाना है। पैसा दो बार कटे या रिपोर्ट न खुले तो पैसा वापस होता है।</p>
         </form>
         <div class="mock" id="mock" hidden><h3 data-t="m_h">नमूना भुगतान</h3><p data-t="m_t">असली साइट पर यहाँ Razorpay की ₹{full} वाली खिड़की खुलेगी।</p><button type="button" class="go" id="paid" data-t="m_ok">भुगतान हो गया, ऐसा मानिए</button><button type="button" class="link" id="nopay" data-t="m_no">वापस</button></div>
@@ -127,7 +127,7 @@
 <footer><div class="w"><img src="logo.svg" alt="SahiKaam"><p><a href="mailto:team@sahikaam.com">team@sahikaam.com</a></p><p><a href="https://sahikaam.com/privacy" data-t="l_priv">प्राइवेसी</a><a href="https://sahikaam.com/terms" data-t="l_terms">नियम</a><a href="https://sahikaam.com/refund-policy" data-t="l_ref">रिफ़ंड</a></p></div></footer>
 </div>
 <div id="rep" hidden><div class="repbar"><div class="w"><button type="button" id="close" data-t="r_back">वापस पेज पर</button><span class="s" data-t="r_note">नमूना रिपोर्ट, आपके जवाबों से</span></div></div><div id="repbody" tabindex="-1"></div></div>
-<div class="stick" id="stick" hidden><div class="w"><b><span id="st1"></span><small data-t="st2">आपके घर का बजट</small></b><a class="btn" href="#kit" data-t="st3">पूरी रिपोर्ट देखिए</a></div></div>
+<div class="stick" id="stick" hidden><div class="w"><b><span id="st1"></span><small data-t="st2">आपके घर का बजट</small></b><a class="btn" href="#kh2" data-t="st3">पूरी रिपोर्ट देखिए</a></div></div>
 <!--sample--><script src="engine.js"></script>
 <script src="quote.js"></script>
 <script src="report.js"></script><!--/sample-->
