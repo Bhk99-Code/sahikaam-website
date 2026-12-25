@@ -12,7 +12,7 @@ import { confirmGharOrder } from "./confirm";
 import { docPath, GHAR_DOCS, GHAR_PRICE, GHAR_SLUG, reportPage, toPdf, withName, withPicture } from "./server";
 
 /**
- * The ₹499 report sold and delivered inside a WhatsApp chat. Nothing is asked before the payment, not even a name.
+ * The report sold and delivered inside a WhatsApp chat. Nothing is asked before the payment, not even a name.
  * A report bought on the site comes here too (waPaid.ts), so that it also arrives on WhatsApp.
  * Outside 24 hours after the customer's last word WhatsApp lets us send only approved templates. Who pays then gets the report in the
  * template sk_report_ready, and the four papers when they press its button. Should that not work, the report is on the page after
@@ -42,10 +42,10 @@ export async function startSale(who: string, mobile: string, leadId: string, nam
   if (twin) return { paid: twin.id };
   const html = reportPage(JSON.parse(lead.answers), name ?? "", "hi"), now = Date.now();
   // A later link belongs to a copy of the estimate, so the newest copy is the one to look at.
-  const last = await one<Sale & { lead_row: string }>("SELECT s.*, l.id AS lead_row FROM wa_sales s JOIN house_leads l ON l.order_id = s.order_id WHERE l.id = ? OR l.parent_id = ? ORDER BY s.created_at DESC LIMIT 1", [lead.id, lead.id]);
+  const last = await one<Sale & { lead_row: string; amount: number }>("SELECT s.*, l.id AS lead_row, o.amount FROM wa_sales s JOIN house_leads l ON l.order_id = s.order_id JOIN orders o ON o.id = s.order_id WHERE l.id = ? OR l.parent_id = ? ORDER BY s.created_at DESC LIMIT 1", [lead.id, lead.id]);
   if (last) {
     if (await confirmGharOrder(last.order_id)) return { paid: last.order_id };
-    if (Number(last.expires_at) - now > 60 * MIN) {
+    if (Number(last.expires_at) - now > 60 * MIN && Number(last.amount) === GHAR_PRICE) {
       if (name) await run("UPDATE house_leads SET name = ?, report_html = ? WHERE id = ?", [name, html, last.lead_row]);
       return { url: last.url };
     }
@@ -89,7 +89,7 @@ const saved = (orderId: string) => one<{ name: string | null; report_html: strin
 
 /** Everything a buyer gets, one message each. Item n is made only when it is its turn. */
 async function item(orderId: string, n: number): Promise<Out | null | "wait"> {
-  if (n === 0) return { text: "₹499 मिल गए, धन्यवाद। आपके घर की पूरी रिपोर्ट भेज रहे हैं।" };
+  if (n === 0) return { text: `₹${Number((await one<{ amount: number }>("SELECT amount FROM orders WHERE id = ?", [orderId]))?.amount ?? GHAR_PRICE)} मिल गए, धन्यवाद। आपके घर की पूरी रिपोर्ट भेज रहे हैं।` };
   if (n === 1) {
     const kept = (await saved(orderId))?.report_html;
     if (!kept) return "wait";

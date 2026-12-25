@@ -3,6 +3,7 @@ import path from "path";
 import { NextResponse } from "next/server";
 import { GET as shortPage } from "@/app/ghar-kharch/route";
 import { booksOffer, longPageDir } from "@/lib/ghar/books";
+import { GHAR_PRICE } from "@/lib/ghar/server";
 
 export const dynamic = "force-dynamic";
 const closed = () => new NextResponse("This page is not open yet.", { status: 503, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
@@ -25,6 +26,7 @@ export async function GET() {
     .replace(/<meta name="claude:search"[^>]*>/, '<meta name="description" content="घर बनाने का मोटा खर्च मुफ़्त में देखिए। पूरी रिपोर्ट में सीमेंट, सरिया, ईंट और हर चीज़ की गिनती, रेट और रकम।">')
     .replace(/(href|src)="(full\.css|logo\.svg|(?:words|words-full|cities|landing|full)\.js|book[1-7]\.jpg|house\.webp)"/g, '$1="/ghar/$2"')
     .replace(/<input id="mob"[^>]*>/, (x) => box("mob", x) + line).replace(/<input id="nm"[^>]*>/, (x) => box("nm", x))
+    .replace(/₹1,498/g, `₹${(GHAR_PRICE + (booksOffer()?.price ?? 0)).toLocaleString("en-IN")}`).replace(/₹499/g, `₹${GHAR_PRICE}`) // its file was written when the report cost ₹499
     .replace("</head>", () => s.slice(a, b) + books + "</head>");
   return new NextResponse(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
 }

@@ -22,7 +22,7 @@ export function HouseSlide({ example }: { example: { house: string; city: string
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <Link href={PAGE} className="btn-primary h-14 w-full px-8 text-[16px] sm:w-auto">See my free estimate <Icon name="arrow" size={18} strokeWidth={2.2} /></Link>
-          <Link href={`${PAGE}#kit`} className="btn-ghost h-14 w-full px-7 text-[16px] sm:w-auto">Full report · ₹499</Link>
+          <Link href={`${PAGE}#kit`} className="btn-ghost h-14 w-full px-7 text-[16px] sm:w-auto">Full report · ₹199</Link>
         </div>
         <ul className="grid gap-2.5 text-[14.5px] font-medium text-cream-2">
           {["No sign-in and no OTP", "Material and labour, both counted", "Full report: every item, quantity and rate"].map((x) => (

@@ -23,7 +23,7 @@ export async function GET(req: Request) {
   return NextResponse.json({ paid: await confirmGharOrder(id) }, { headers: { "Cache-Control": "no-store" } });
 }
 
-/** Starts the ₹499 payment for one saved estimate. The report is made and kept here, so a later rate change cannot alter what was sold. */
+/** Starts the payment for one saved estimate. The report is made and kept here, so a later rate change cannot alter what was sold. */
 export async function POST(req: Request) {
   const b = await req.json().catch(() => ({} as any)), name = String(b.name ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
   if (!name) return NextResponse.json({ error: "name needed" }, { status: 400 });
@@ -33,9 +33,9 @@ export async function POST(req: Request) {
   const user = await findOrCreatePhoneUser(lead.mobile, name), html = reportPage(JSON.parse(lead.answers), name, b.lang === "en" ? "en" : "hi"), now = Date.now();
 
   // Pressing Pay again within 15 minutes goes back to the same unpaid order; a paid one is never sold twice.
-  const old = lead.order_id ? await one<{ id: string; razorpay_order_id: string; status: string; created_at: number; user_id: string }>("SELECT id, razorpay_order_id, status, created_at, user_id FROM orders WHERE id = ?", [lead.order_id]) : null;
+  const old = lead.order_id ? await one<{ id: string; razorpay_order_id: string; status: string; created_at: number; user_id: string; amount: number }>("SELECT id, razorpay_order_id, status, created_at, user_id, amount FROM orders WHERE id = ?", [lead.order_id]) : null;
   if (old?.status === "paid") return NextResponse.json({ error: "already paid" }, { status: 409 });
-  const asPage = b.page === true, again = old?.status === "created" && old.user_id === user.id && now - Number(old.created_at) < 15 * 60_000 ? await reuse(asPage, old.id, old.razorpay_order_id) : null;
+  const asPage = b.page === true, again = old?.status === "created" && old.user_id === user.id && Number(old.amount) === GHAR_PRICE && now - Number(old.created_at) < 15 * 60_000 ? await reuse(asPage, old.id, old.razorpay_order_id) : null;
   if (old && again !== null) {
     await run("UPDATE house_leads SET name = ?, report_html = ? WHERE id = ?", [name, html, lead.id]);
     await rememberBrowser(req, old.id);

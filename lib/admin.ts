@@ -151,7 +151,7 @@ export async function getStats(): Promise<AdminStats> {
   const by = new Map<string, { product_slug: string; n: number; s: number }>();
   const add = (slug: string, count: number, sum: number) => { const t = by.get(slug) ?? { product_slug: slug, n: 0, s: 0 }; t.n += count; t.s += sum; by.set(slug, t); };
   for (const r of sold) {
-    const count = Number(r.n), amount = Number(r.amount), first = r.addon_slug ? Math.min(GHAR_PRICE, amount) : amount;
+    const count = Number(r.n), amount = Number(r.amount), set = r.addon_slug ? findProduct(r.addon_slug)?.price ?? 0 : 0, first = r.addon_slug ? (set && amount > set ? amount - set : Math.min(GHAR_PRICE, amount)) : amount;
     add(r.product_slug, count, count * first);
     if (r.addon_slug) add(r.addon_slug, count, count * (amount - first));
   }

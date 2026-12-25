@@ -24,7 +24,7 @@ export default async function AdminOrderPage({ params, searchParams }: { params:
   const product = findProduct(o.product_slug);
   const isReport = o.product_slug === GHAR_SLUG;
   const report = isReport ? await reportOf(o.id) : null;
-  const base = isReport ? GHAR_PRICE + (o.addon_slug ? findProduct(o.addon_slug)?.price ?? 0 : 0) : product?.price ?? o.amount;
+  const base = isReport ? o.amount : product?.price ?? o.amount; // the report has no coupons, and its price has changed once
   const discount = Math.max(0, base - o.amount);
   const paid = o.status === "paid";
   const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;

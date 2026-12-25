@@ -185,7 +185,7 @@ $('gate').addEventListener('submit', async e => {
 $('pay').addEventListener('submit', e => {
   e.preventDefault();
   if (!$('nm').value.trim()) { $('nm').focus(); return fail('err3', T.e_name); }
-  fail('err3'); track('InitiateCheckout', {content_name: 'ghar-kharch-report', value: window.GHAR_EXT?.total() ?? 499, currency: 'INR'});
+  fail('err3'); track('InitiateCheckout', {content_name: 'ghar-kharch-report', value: window.GHAR_EXT?.total() ?? 199, currency: 'INR'});
   if (LIVE) busy($('paybtn'), () => pay(), 'err3'); else { $('pay').hidden = true; $('mock').hidden = false; }
 });
 const post = async (u, b) => { const r = await fetch(u, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); if (!r.ok) throw Error(u + ' ' + r.status); return r.json(); };
@@ -223,7 +223,7 @@ async function pay(page = INAPP || !window.Razorpay){
 async function back(h){
   const c = document.cookie.match(/(?:^|; )ghar_back=(paid|wait)\.([\w-]{36})\.([0-9a-f]{40})/); if (c) document.cookie = 'ghar_back=; Path=/; Max-Age=0';
   if (!c && !h) return;
-  const was = kept().find(k => k.id === (c ? c[2] : h.o.id)), o = c ? {id: c[2], token: c[3], amount: was?.v ?? 499} : h.o;
+  const was = kept().find(k => k.id === (c ? c[2] : h.o.id)), o = c ? {id: c[2], token: c[3], amount: was?.v ?? 199} : h.o;
   const see = () => { $('buy').scrollIntoView({block: 'center'}); };
   if (c && !h) {   // another browser or tab: nothing of the estimate is here, but the report is
     if (!was) remember({id: o.id, t: o.token, name: '', v: o.amount});

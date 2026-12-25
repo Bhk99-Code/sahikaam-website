@@ -18,7 +18,7 @@ import { lastSale, lastSaleOf, lookNow, papers, rename, restOf, sendAgain, sendR
 import { count, floorName, houseLine, money, plot, storeys, tidy, type Work, WORK_SAYS, workOf, WORKS } from "./waWords";
 
 /**
- * The house budget inside a WhatsApp chat, then the ₹499 report with a payment link.
+ * The house budget inside a WhatsApp chat, then the report with a payment link.
  * A button opens one page with every question on it (app/ghar-chat); sent off, the budget comes into the chat. Who would rather write gets three
  * questions here: city, plot, bedrooms. Whoever filled the form on the site is asked nothing again: their house is taken from there. Buttons and lists bring back an id like "floors:2"; an old one pressed later simply changes that answer.
  */

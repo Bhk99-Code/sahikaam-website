@@ -13,7 +13,8 @@ import { cityLabel } from "../../public/ghar/cities.js";
  * and, if wanted, house.jpg (cover picture) sit in the private storage folder "ghar". Without the two files the page answers 503.
  */
 export const GHAR_SLUG = "ghar-kharch-report";
-export const GHAR_PRICE = 499;
+/** ₹499 until this version. Orders keep the amount they were made with, so an older one is still paid and opened as it was. The same number stands in the texts of the pages (lib/ghar/index.html, public/ghar). */
+export const GHAR_PRICE = 199;
 /** Files that go with every report; put the PDFs in <bonus folder>/ghar/. */
 export const GHAR_DOCS = [
   { file: "agreement-format.pdf", title: "Labour agreement format" }, { file: "agreement-guide.pdf", title: "Agreement guide" },

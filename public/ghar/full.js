@@ -1,7 +1,7 @@
 {
 /* Books with the report, the sample pages, and nothing else: the form, the sums and the payment steps are landing.js, unchanged. */
 const $ = i => document.getElementById(i), all = s => document.querySelectorAll(s), en = () => document.documentElement.lang === 'en';
-const LIVE = window.GHAR, rs = n => '₹' + n.toLocaleString('en-IN'), REPORT = 499;
+const LIVE = window.GHAR, rs = n => '₹' + n.toLocaleString('en-IN'), REPORT = 199;
 /* today's price of the set: the server writes it into the real page. null = the books cannot be added now, only the report is sold. */
 let OFFER = LIVE ? window.GHAR_BOOKS || null : {price: 999, mrp: 10000};
 const FINE = [document.querySelector('[data-t=p_fine]').textContent, EN.p_fine];   // the short page's own line, for the report alone
@@ -24,7 +24,7 @@ function show(){
   put('d_ok', `${r} मिल गए`, `${r} received`);
   put('d_note', 'नमूने में रिपोर्ट इसी पेज पर खुलती है। असली साइट पर इसकी PDF डाउनलोड होगी और WhatsApp वाला बटन चलेगा।', 'In this sample the report opens on this page. On the real site its PDF is downloaded, and the WhatsApp button works.');
   $('bsent').textContent = LIVE ? (en() ? `The link to open them has been sent to ${$('bm').value.trim()}. If you do not see it, look in spam too.` : `इन्हें खोलने का लिंक ${$('bm').value.trim()} पर भेजा है। न दिखे तो स्पैम में भी देखिए।`) : (en() ? `On the real site, the link to open them goes to ${$('bm').value.trim()}.` : `असली साइट पर इन्हें खोलने का लिंक ${$('bm').value.trim()} पर जाएगा।`);
-  put('st3', books ? `${r} में दोनों लीजिए` : '₹499 की रिपोर्ट', books ? `Both for ${r}` : '₹499 report');
+  put('st3', books ? `${r} में दोनों लीजिए` : '₹199 की रिपोर्ट', books ? `Both for ${r}` : '₹199 report');
 }
 function choose(v){
   if (!$('mock').hidden) $('nopay').click();          // the amount changed, so the payment step starts again

@@ -30,8 +30,8 @@ export async function POST(req: Request) {
   const offer = booksOffer();
   if (!offer) return no("no books", 409);
   const amount = GHAR_PRICE + offer.price;
-  // The buyer saw a total. If the set's price has changed since the page was opened, show the new one before any money is asked.
-  if (Number(b.total) !== amount) return no("price", 409, { offer });
+  // The buyer saw a total. If it has gone up since the page was opened, show the new one before any money is asked. Never more is taken than what was seen.
+  if (!(Number(b.total) >= amount)) return no("price", 409, { offer });
 
   if (await one("SELECT o.id FROM house_leads l JOIN orders o ON o.id = l.order_id WHERE (l.id = ? OR l.parent_id = ?) AND o.status = 'paid'", [lead.id, lead.id])) return no("already paid", 409);
   const user = await findOrCreateUser(id);
