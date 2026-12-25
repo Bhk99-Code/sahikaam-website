@@ -202,6 +202,8 @@ $('pay').addEventListener('submit', e => {
   fail('err3'); track('InitiateCheckout', {content_name: NAMES[kind], value: window.GHAR_EXT?.total() ?? PRICE[kind], currency: 'INR'});
   if (LIVE) busy([$('paybtn'), $('payshort')], () => pay(), 'err3'); else { $('pay').hidden = true; $('mock').hidden = false; }
 });
+/* the bar at the foot of the screen rests while the reports themselves are in view */
+if (window.IntersectionObserver) new IntersectionObserver(l => $('stick').style.visibility = l.at(-1).isIntersecting ? 'hidden' : '').observe($('buy'));
 const post = async (u, b) => { const r = await fetch(u, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); if (!r.ok) throw Object.assign(Error(u + ' ' + r.status), r.status === 409 ? {say: T.e_have} : {}); return r.json(); };
 /* tells the server how far the payment window got, so the owner can see where buyers stop; it never waits and never stops a payment */
 const told = (o, s, e) => { try { fetch('/api/ghar/pay-step', {method: 'POST', keepalive: true, headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: o.id, t: o.token, s, r: e?.reason, d: e?.description})}).catch(() => {}); } catch {} };

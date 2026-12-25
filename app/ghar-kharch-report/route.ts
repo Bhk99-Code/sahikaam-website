@@ -24,7 +24,7 @@ export async function GET() {
   const gate = s.match(/<form id="gate"[\s\S]*?<\/form>/)?.[0];
   const list = s.match(/<div class="sheet" id="list">[\s\S]*?<\/ul><p[^>]*><\/p><\/div>/)?.[0];
   if (!gate || !list) return closed();
-  let own = fs.readFileSync(file, "utf8").replace('<ul id="sheet" hidden></ul>', "").replace(/(<p class="lab" data-t="yours">)[^<]*(<\/p>\s*<p class="big" id="range"><\/p>)/, '$1आपके घर का बजट$2<p data-t="r_more">पूरा जोड़ और एक-एक चीज़ का हिसाब रिपोर्ट में है।</p>').replace(/(data-t="st2">)[^<]*/, "$1आपके घर का बजट");
+  let own = fs.readFileSync(file, "utf8").replace('<ul id="sheet" hidden></ul>', "").replace(/(<p class="lab" data-t="yours">)[^<]*(<\/p>\s*<p class="big" id="range"><\/p>)/, '$1आपके घर का बजट$2<p data-t="r_more">कुल खर्च का पूरा जोड़ रिपोर्ट में है।</p>').replace(/(data-t="st2">)[^<]*/, "$1आपके घर का बजट");
   // The list with its open counts stands under the budget, then come the choice and the payment. The pages from the example report follow below.
   const r = own.indexOf('<section class="sec" id="report">'), t = own.indexOf('<section class="sec tint" id="take">'), q = own.indexOf('<section class="sec" id="faq">');
   if (r > 0 && t > r && q > t) own = own.slice(0, r) + own.slice(t, q) + own.slice(r, t) + own.slice(q);
