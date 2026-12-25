@@ -42,7 +42,7 @@ export const plotLine = (a: House) => `${a.w}×${a.l}`;
 /** The offer is true only while the site charges this price. The template with the same words: sk_offer_199. */
 export const OFFER_PRICE = 199, OFFER_TEMPLATE = "sk_offer_199";
 /** The offer for the owner's own WhatsApp, already written. */
-export const ownOffer = (hello: string, page: string) => `नमस्ते ${hello}, SahiKaam से।\n\nआपके लिए ऑफ़र: आपके घर की पूरी डिटेल रिपोर्ट, जो ₹499 की थी, अब ₹${OFFER_PRICE} में।\n\nइसमें मिलेगा:\n• सीमेंट, सरिया, ईंट, रेत, गिट्टी: कितना और कितने का\n• बिजली, प्लंबिंग, टाइल, पेंट, दरवाज़े, खिड़की\n• मज़दूरी और सामान का अलग-अलग खर्च\n• लेबर एग्रीमेंट और चेकलिस्ट समेत 4 कागज़\n\nरिपोर्ट लीजिए: ${page}\n\nमैसेज नहीं चाहिए तो STOP लिख दीजिए।`;
+export const ownOffer = (hello: string, page: string, sample: string) => `नमस्ते ${hello}, SahiKaam से।\n\nआपके लिए ऑफ़र: आपके घर की पूरी डिटेल रिपोर्ट, जो ₹499 की थी, अब ₹${OFFER_PRICE} में।\n\nइसमें मिलेगा:\n• सीमेंट, सरिया, ईंट, रेत, गिट्टी: कितना और कितने का\n• बिजली, प्लंबिंग, टाइल, पेंट, दरवाज़े, खिड़की\n• मज़दूरी और सामान का अलग-अलग खर्च\n• लेबर एग्रीमेंट और चेकलिस्ट समेत 4 कागज़\n\nरिपोर्ट के 4 सैंपल पन्ने देखिए: ${sample}\n\nअपने घर की रिपोर्ट लीजिए: ${page}\n\nमैसेज नहीं चाहिए तो STOP लिख दीजिए।`;
 
 /** How the work is done: the three buttons of the next day's question, in their order. */
 export type Work = "given" | "togive" | "self";

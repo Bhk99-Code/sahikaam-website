@@ -4,7 +4,7 @@ import path from "path";
 import { one, run } from "@/lib/db";
 import { bonusDir, gharDir } from "@/lib/storage";
 import { quoteFor } from "./quote.js";
-import { reportBody, shortBody } from "./report.js";
+import { freePages, reportBody, shortBody } from "./report.js";
 import { cityLabel } from "../../public/ghar/cities.js";
 
 /**
@@ -94,18 +94,27 @@ export function withPicture(html: string) {
   return html.replace("<!--pic-->", () => `<img class="pic" src="data:image/jpeg;base64,${fs.readFileSync(f).toString("base64")}" alt="${alt}"><p class="cap s">${cap}</p>`);
 }
 
-/** The house whose full report slides on the landing page: small, in another city, made up. The visitor's own answers never come here. */
-const SLIDE_HOUSE: Answers = { city: "Bhopal", w: 25, l: 40, floors: 1, beds: 2, cars: 1, balconies: 0, extra: 0, size: 1, wall: 1, extras: [] };
+/** The free sample: four pages of a big made-up house's report, on the landing page (slider) and at /sample. Never the visitor's own house, and never the other pages. */
+const SAMPLE_HOUSE: Answers = { city: "Indore", w: 40, l: 60, floors: 2, beds: 4, cars: 2, balconies: 2, extra: 1, size: 1, wall: 1, extras: [] };
+const FULL_PAGES = 13;
+function samplePages(lang: "hi" | "en") {
+  const en = lang === "en", Q = quoteFor(rules(), SAMPLE_HOUSE), list: string[] = freePages(Q, JSON.parse(text("report-en.json")), lang);
+  const tag = en ? "This is a sample report, not the report for your house" : "यह सैंपल रिपोर्ट है, आपके घर की रिपोर्ट नहीं", word = en ? "SAMPLE" : "सैंपल";
+  const house = `${SAMPLE_HOUSE.w}×${SAMPLE_HOUSE.l} · ${Math.round(Q.q.est.area).toLocaleString("en-IN")} sqft · ${SAMPLE_HOUSE.beds}BHK · G+${SAMPLE_HOUSE.floors - 1} · ${cityLabel(SAMPLE_HOUSE.city, lang)}`;
+  return list.map((h, i) => `<div class="a4"><div class="tag">${tag}</div><div class="top"><img src="/ghar/logo.svg" alt=""><span>${house}</span><span>${i + 1} / ${list.length}</span></div>${h}<div class="wm" aria-hidden="true"><i>${word}</i><i>${word}</i><i>${word}</i></div></div>`);
+}
+const FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700;800&display=swap">';
+/** The slider's inside, shown in a frame on /ghar-kharch. */
 export function sampleSlides(lang: "hi" | "en") {
   const css = text("report.css"), at = css.indexOf("@media print{") + 13;
   let end = at; for (let open = 1; open; end++) open += css[end] === "{" ? 1 : css[end] === "}" ? -1 : 0;
   // The report's own print rules draw the small A4 pages; without them the same page is laid out for a phone, for the large view.
-  // The home page's own picture (free licence, public/home/CREDITS.txt), never a customer's or a client's house.
-  const pic = `<img class="pic" src="/home/house.jpg" alt=""><p class="cap s">${lang === "en" ? "The picture is only for illustration." : "चित्र सिर्फ़ दिखाने के लिए है।"}</p>`;
-  return reportPage(SLIDE_HOUSE, "", lang).replace("<!--pic-->", pic).replace("<h1>आपके घर का पूरा खर्च</h1>", "<h1>सैंपल घर का पूरा खर्च</h1>").replace("<h1>The full cost of your house</h1>", "<h1>The full cost of the sample house</h1>")
-    .replace(/href="https:\/\/(?!fonts\.)[^"]*"/g, "")
-    .replace("</head>", () => `<style id="a4">${css.slice(at, end - 1)}</style><link rel="stylesheet" href="/ghar/sample.css"></head>`)
-    .replace("</body>", () => '<script src="/ghar/sample.js"></script></body>');
+  return `<!DOCTYPE html><html class="slide" lang="${lang}"><head><meta charset="utf-8"><title>SahiKaam sample report</title><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">${FONTS}<style>${css}</style><style id="a4">${css.slice(at, end - 1)}html{font-size:10.5pt}</style><link rel="stylesheet" href="/ghar/sample.css"></head><body><div id="strip">${samplePages(lang).join("")}</div><script src="/ghar/sample.js"></script></body></html>`;
+}
+/** The same four pages as an ordinary page, for the link in the owner's WhatsApp message. The og: lines give the chat its picture. */
+export function samplePage(site: string) {
+  const title = "सैंपल: घर खर्च की रिपोर्ट के 4 पन्ने", about = `दूसरे मकान का हिसाब। आपके घर की पूरी रिपोर्ट ${FULL_PAGES} पन्नों की होगी।`, go = `<a class="own" href="/ghar-kharch">अपने घर की लागत देखिए</a>`;
+  return `<!DOCTYPE html><html lang="hi"><head><meta charset="utf-8"><title>${title} | SahiKaam</title><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="description" content="${about}"><meta property="og:type" content="website"><meta property="og:site_name" content="SahiKaam"><meta property="og:title" content="${title}"><meta property="og:description" content="${about}"><meta property="og:url" content="${site}/sample"><meta property="og:image" content="${site}/ghar/sample-og.jpg"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">${FONTS}<style>${text("report.css")}</style><link rel="stylesheet" href="/ghar/sample.css"></head><body class="alone"><header><img src="/ghar/logo.svg" alt="SahiKaam"><h1>${title}</h1><p>${about}</p>${go}</header>${samplePages("hi").map((p) => p.replace('class="a4"', 'class="lg"')).join("")}<footer><p>${about}</p>${go}</footer></body></html>`;
 }
 
 /** HTML to PDF by the small service in services/report-pdf (REPORT_PDF_URL). Null when it is not set up or fails. */

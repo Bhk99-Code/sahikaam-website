@@ -28,7 +28,7 @@ export default async function HouseLeadsPage({ searchParams }: { searchParams: {
   const show: LeadFilter = searchParams.show === "bought" || searchParams.show === "not" ? searchParams.show : "all";
   const [c, leads, sent] = await Promise.all([leadCounts(), listLeads(show, LIMIT), messageCounts()]);
   const marks = await marksOf(leads.map((l) => l.mobile)), hands = await handStates(leads.map((l) => l.mobile));
-  const ownUrl = (l: { mobile: string; name: string | null }) => /^\+91[6-9]\d{9}$/.test(l.mobile) && !hands.get(l.mobile)?.ownShut ? `https://wa.me/${l.mobile.slice(1)}?text=${encodeURIComponent(ownOffer(greeting(l.name), `${SITE_URL}/ghar-kharch`))}` : null;
+  const ownUrl = (l: { mobile: string; name: string | null }) => /^\+91[6-9]\d{9}$/.test(l.mobile) && !hands.get(l.mobile)?.ownShut ? `https://wa.me/${l.mobile.slice(1)}?text=${encodeURIComponent(ownOffer(greeting(l.name), `${SITE_URL}/ghar-kharch`, `${SITE_URL}/sample`))}` : null;
   const cards: [string, number, number][] = [["Today", c.filledToday, c.boughtToday], ["Last 7 days", c.filled7, c.bought7], ["All time", c.filledAll, c.boughtAll]];
   return (
     <div>
