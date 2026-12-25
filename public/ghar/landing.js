@@ -147,7 +147,7 @@ function house(f){
 }
 
 const fail = (id, w) => { $(id).textContent = w ? t(w) : ''; $(id).hidden = !w; return !w; };
-const phone = v => { let d = v.replace(/\D/g, ''); if (d.length === 12 && d.startsWith('91')) d = d.slice(2); if (d.length === 11 && d[0] === '0') d = d.slice(1); return /^[6-9]\d{9}$/.test(d) ? d : null; };
+const phone = v => { let d = v.replace(/\D/g, '').replace(/^0+/, ''); if (d.length > 10 && d.startsWith('91')) d = d.slice(2).replace(/^0+/, ''); return /^[6-9]\d{9}$/.test(d) ? d : null; };
 const track = (n, p, id) => { if (window.fbq) window.fbq('track', n, p, id ? {eventID: id} : undefined); };   // same Meta pixel as the rest of the site
 
 $('form').addEventListener('input', e => {
@@ -175,6 +175,8 @@ $('form').addEventListener('submit', async e => {
 });
 $('back').onclick = () => { step--; fail('err'); steps(); live(); keep(); };
 each('[data-edit]', b => b.onclick = () => { step = 1; steps(); show('form'); keep(); });
+/* a number the phone fills in by itself comes with +91, 0 or spaces: once it is a full number, the box shows its 10 digits */
+['input', 'change'].forEach(k => $('mob').addEventListener(k, () => { const m = phone($('mob').value); if (m && $('mob').value !== m) $('mob').value = m; if (m) fail('err2'); }));
 $('gate').addEventListener('submit', async e => {
   e.preventDefault(); const m = phone($('mob').value); if (!m) { $('mob').focus(); return fail('err2', T.e_mob); }
   fail('err2'); await busy($('gate').querySelector('.go'), async () => { const ev = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;   // the server tells Meta the same id, so a lead counts once
