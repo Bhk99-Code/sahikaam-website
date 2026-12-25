@@ -64,6 +64,10 @@ const MYSQL_SCHEMA = [
     order_id VARCHAR(36) PRIMARY KEY, who VARCHAR(150) NOT NULL, url VARCHAR(191) NOT NULL, expires_at BIGINT NOT NULL, created_at BIGINT NOT NULL,
     next_at BIGINT, done INT NOT NULL DEFAULT 0, tries INT NOT NULL DEFAULT 0, sent_at BIGINT
   ) CHARACTER SET utf8mb4`,
+  // The owner's calls to a number from the admin lists. pending_at = Call was pressed and "did you talk?" is not answered yet. result = "talked" or "again".
+  `CREATE TABLE IF NOT EXISTS lead_calls (
+    mobile VARCHAR(20) PRIMARY KEY, pending_at BIGINT, result VARCHAR(10), result_at BIGINT
+  ) CHARACTER SET utf8mb4`,
 ];
 
 // Columns added after the first release. Each runs once; "duplicate column" errors are ignored.

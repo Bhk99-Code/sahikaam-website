@@ -1,8 +1,9 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { CallButton } from "@/components/CallButton";
+import { LeadCall } from "@/components/LeadCall";
 import { requireAdmin } from "@/lib/admin";
 import { inr as rupees } from "@/lib/format";
+import { marksOf, NO_MARKS } from "@/lib/ghar/calls";
 import { leadCounts, listLeads, type LeadFilter } from "@/lib/ghar/leads";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ export default async function HouseLeadsPage({ searchParams }: { searchParams: {
   await requireAdmin();
   const show: LeadFilter = searchParams.show === "bought" || searchParams.show === "not" ? searchParams.show : "all";
   const [c, leads] = await Promise.all([leadCounts(), listLeads(show, LIMIT)]);
+  const marks = await marksOf(leads.map((l) => l.mobile));
   const cards: [string, number, number][] = [["Today", c.filledToday, c.boughtToday], ["Last 7 days", c.filled7, c.bought7], ["All time", c.filledAll, c.boughtAll]];
   return (
     <div>
@@ -52,10 +54,7 @@ export default async function HouseLeadsPage({ searchParams }: { searchParams: {
                 ? <span className="shrink-0 rounded-full bg-mint/10 px-2.5 py-1 text-[12px] font-bold text-cream">Bought {rupees(l.paid)}</span>
                 : <span className="shrink-0 rounded-full bg-ink/[0.06] px-2.5 py-1 text-[12px] font-semibold text-fog">Not bought</span>}
             </div>
-            <div className="my-2 flex items-center justify-between gap-3">
-              <p className="min-w-0 break-words text-[17px] font-semibold text-cream">{l.mobile}</p>
-              <CallButton mobile={l.mobile} name={l.name} />
-            </div>
+            <LeadCall mobile={l.mobile} name={l.name} marks={marks.get(l.mobile) ?? NO_MARKS} />
             <p className="text-[14px] text-cream-2">{[l.city, l.plot, l.floors, l.beds].filter(Boolean).join(" · ")}</p>
             <p className="mt-1 text-[15px] font-semibold text-cream">{l.total ? <>Total in the report: {l.total}{l.area && <span className="font-normal text-fog"> · {l.area}</span>}</> : <>₹{lakh(l.low)} to {lakh(l.high)} lakh</>}</p>
             <p className="mt-1 text-[13px] text-fog">
