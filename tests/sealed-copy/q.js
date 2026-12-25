@@ -5,7 +5,7 @@ const db=await my.createConnection(process.env.DATABASE_URL),q=async(s,a)=>(awai
 const a={city:"Nagpur",w:30,l:50,floors:2,beds:3,cars:1,balconies:1,extra:1,size:1,wall:1,extras:[]};let n=20;const lead=async()=>(await (await post("/api/ghar/estimate",{a,mobile:"90000000"+n++,lang:"hi",wa:"hi-2"})).json()).lead;
 const row=async id=>(await q("SELECT * FROM orders WHERE id=?",[id]))[0],back=(o,t=o.token,p="?p=long&")=>fetch(B+"/ghar-back/"+o.id+"/"+t+p+"razorpay_payment_id=x",{redirect:"manual"});
 const note=(amount,oid="order_unknown")=>{const b=JSON.stringify({event:"payment.captured",payload:{payment:{entity:{id:"pw",order_id:oid,currency:"INR",amount}}}});return post("/api/webhooks/razorpay",b,{"x-razorpay-signature":crypto.createHmac("sha256","hook").update(b).digest("hex")})};
-ok("new table",(await q("SHOW COLUMNS FROM pay_steps")).length==7);
+await post("/api/visit",JSON.stringify({p:"/"}),{"user-agent":"Phone"});await wait(500);ok("new table",(await q("SHOW COLUMNS FROM pay_steps")).length==7);
 for(const p of ["/ghar-kharch","/ghar-kharch-report","/ghar/landing.js","/visit.js","/privacy","/admin/orders"]){const r=await fetch(B+p,{redirect:"manual"});ok(p+" "+r.status,r.status==(p[1]=="a"?307:200))}
 let L=await lead(),o=await (await post("/api/ghar/order",{lead:L,name:"Sita",lang:"hi",page:true,long:true})).json();ok("page order",/^https:\/\/rzp\.io/.test(o.url)&&o.orderId.startsWith("plink_")&&o.amount==499);
 let o2=await (await post("/api/ghar/order",{lead:L,name:"Sita",lang:"hi",page:true})).json();ok("again: same page",o2.id==o.id&&o2.url==o.url);
