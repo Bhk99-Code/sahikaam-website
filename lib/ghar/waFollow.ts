@@ -100,6 +100,7 @@ export async function tick() {
     await sendDue(); await lookAtSales();
     await run("DELETE FROM wa_seen WHERE seen_at < ?", [Date.now() - 9 * DAY]);
     await run("DELETE FROM wa_chats WHERE updated_at < ?", [Date.now() - 180 * DAY]);
+    await run("DELETE FROM wa_forms WHERE made_at < ?", [Date.now() - 180 * DAY]);
   } catch (e: any) { console.error("wa tick", e?.message); } finally { g.__waBusy = false; }
 }
 /** One clock for the whole server, started by the routes that load this file. Next may load the file more than once, so it hangs on globalThis. */

@@ -55,6 +55,8 @@ const MYSQL_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS wa_chats (who VARCHAR(150) PRIMARY KEY, state TEXT NOT NULL, updated_at BIGINT NOT NULL) CHARACTER SET utf8mb4`,
   `CREATE TABLE IF NOT EXISTS wa_seen (id VARCHAR(64) PRIMARY KEY, seen_at BIGINT NOT NULL) CHARACTER SET utf8mb4`,
   `CREATE TABLE IF NOT EXISTS wa_stops (who VARCHAR(150) PRIMARY KEY, stopped_at BIGINT NOT NULL) CHARACTER SET utf8mb4`,
+  // wa_forms: the random address of one chat's form page (app/ghar-chat).
+  `CREATE TABLE IF NOT EXISTS wa_forms (id VARCHAR(40) PRIMARY KEY, who VARCHAR(150) NOT NULL, made_at BIGINT NOT NULL) CHARACTER SET utf8mb4`,
   // wa_chain: the follow-up of one number, at most 2 messages (lib/ghar/waFollow.ts).
   `CREATE TABLE IF NOT EXISTS wa_chain (
     mobile VARCHAR(20) PRIMARY KEY, lead_id VARCHAR(36) NOT NULL, step INT NOT NULL, next_at BIGINT, ended VARCHAR(20), created_at BIGINT NOT NULL

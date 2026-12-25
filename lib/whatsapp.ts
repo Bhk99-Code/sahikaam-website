@@ -93,6 +93,14 @@ export function forward(raw: string, signature: string | null) {
   void fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "x-hub-signature-256": signature }, body: raw, signal: AbortSignal.timeout(10_000) }).then((r) => { if (!r.ok) console.error("whatsapp forward", r.status); }, () => console.error("whatsapp forward: no answer"));
 }
 
+/** One person's messages and forms one after the other, also when two come at once. */
+const line: Map<string, Promise<unknown>> = ((globalThis as any).__waLine ??= new Map());
+export function inTurn<R>(who: string, job: () => Promise<R>): Promise<R> {
+  const p = (line.get(who) ?? Promise.resolve()).catch(() => {}).then(job);
+  line.set(who, p); void p.catch(() => {}).finally(() => { if (line.get(who) === p) line.delete(who); });
+  return p;
+}
+
 /** Meta may bring the same message again for up to 7 days. True only the first time. */
 export async function firstTime(id: string) {
   const key = crypto.createHash("sha256").update(id).digest("hex");

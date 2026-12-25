@@ -3,7 +3,7 @@ import { normalizePhone } from "@/lib/auth";
 import { gharReady } from "@/lib/ghar/server";
 import { asked, chat, type In } from "@/lib/ghar/waChat";
 import { answered, startClock } from "@/lib/ghar/waFollow";
-import { allowed, chatOn, firstTime, forgetSeen, forward, isStop, signedByMeta, stopFor, verifyWord, waReady, waSend } from "@/lib/whatsapp";
+import { allowed, chatOn, firstTime, forgetSeen, forward, inTurn, isStop, signedByMeta, stopFor, verifyWord, waReady, waSend } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
 
@@ -11,14 +11,6 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
   return q.get("hub.mode") === "subscribe" && q.get("hub.verify_token") === verifyWord() ? new NextResponse(q.get("hub.challenge") ?? "") : NextResponse.json({ error: "no" }, { status: 403 });
-}
-
-/** One person's messages one after the other, also when they come in two notices at once. */
-const line: Map<string, Promise<unknown>> = ((globalThis as any).__waLine ??= new Map());
-function inTurn(who: string, job: () => Promise<void>) {
-  const p = (line.get(who) ?? Promise.resolve()).catch(() => {}).then(job);
-  line.set(who, p); void p.catch(() => {}).finally(() => { if (line.get(who) === p) line.delete(who); });
-  return p;
 }
 
 function read(m: any, name?: string): In {
@@ -29,8 +21,12 @@ function read(m: any, name?: string): In {
   return { other: true, name };
 }
 
-async function message(m: any, contact: any) {
+const person = (m: any, contact: any) => {
   const mobile = m.from ? normalizePhone(m.from) : null, who = mobile ?? (m.from ? "+" + String(m.from).replace(/\D/g, "") : String(m.from_user_id ?? contact?.user_id ?? ""));
+  return { mobile, who };
+};
+async function message(m: any, contact: any, ours: string) {
+  const { mobile, who } = person(m, contact);
   if (!who || !m.id || m.type === "reaction" || m.type === "system" || m.type === "unsupported" || !allowed(who)) return;
   if (!(await firstTime(m.id))) return;
   const i = read(m, String(contact?.profile?.name ?? "").slice(0, 60));
@@ -43,7 +39,7 @@ async function message(m: any, contact: any) {
     }
     if (mobile) await answered(mobile);
     if (!chatOn() || !gharReady() || Date.now() - Number(m.timestamp) * 1000 > 23 * 3_600_000) return; // after 24 hours an answer is not allowed any more
-    await chat(who, mobile, i);
+    await chat(who, mobile, i, ours);
   } catch (e: any) { await forgetSeen(m.id).catch(() => {}); throw e; }
 }
 
@@ -58,7 +54,7 @@ export async function POST(req: Request) {
     if (v.metadata?.phone_number_id && v.metadata.phone_number_id !== process.env.WHATSAPP_PHONE_ID) continue; // another number of the same account
     for (const m of v.messages ?? []) {
       const contact = (v.contacts ?? []).find((x: any) => x.wa_id === m.from || x.user_id === m.from_user_id) ?? v.contacts?.[0];
-      jobs.push(inTurn(String(m.from ?? m.from_user_id ?? ""), () => message(m, contact)));
+      jobs.push(inTurn(person(m, contact).who, () => message(m, contact, String(v.metadata?.display_phone_number ?? "").replace(/\D/g, ""))));
     }
     // "Stop offers" chosen in WhatsApp's own menu.
     for (const p of v.user_preferences ?? []) if (p.value === "stop") { const w = p.wa_id && normalizePhone(p.wa_id); if (w) jobs.push(stopFor(w)); }
