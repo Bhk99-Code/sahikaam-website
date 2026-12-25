@@ -46,5 +46,8 @@ export const productsReadPath = () => fileRead(process.env.PRODUCTS_FILE, "produ
 export const productsWritePath = () => fileWrite(process.env.PRODUCTS_FILE, "products.json", here("content", "products.json"));
 export const couponsReadPath = () => fileRead(process.env.COUPONS_FILE, "coupons.json", here("content", "coupons.json"));
 export const couponsWritePath = () => fileWrite(process.env.COUPONS_FILE, "coupons.json", here("content", "coupons.json"));
+/** The passes' prices, offer and switch (lib/passSettings.ts). There is no copy in git: no file = passes off. */
+export const passesReadPath = () => fileRead(process.env.PASSES_FILE, "passes.json", here("content", "passes.json"));
+export const passesWritePath = () => fileWrite(process.env.PASSES_FILE, "passes.json", here("content", "passes.json"));
 export const categoriesReadPath = () => fileRead(process.env.CATEGORIES_FILE, "categories.json", here("content", "categories.json"));
 export const categoriesWritePath = () => fileWrite(process.env.CATEGORIES_FILE, "categories.json", here("content", "categories.json"));

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { resolveBook } from "@/lib/readAccess";
 import { pageCount, renderPage, rendererAvailable, watermark } from "@/lib/pageRender";
 import { hit } from "@/lib/rateLimit";
+import { passMark } from "@/lib/pass";
 
 const MAX_PER_MINUTE = 90;
 const MAX_PER_DAY = 2500;
@@ -23,7 +24,7 @@ export async function GET(req: Request, { params }: { params: { slug: string } }
   try {
     const total = await pageCount(r.file);
     if (!(n >= 1 && n <= total)) return NextResponse.json({ error: "no such page" }, { status: 404 });
-    const img = await watermark(await renderPage(r.file, n), r.user.email ?? r.user.phone ?? r.user.id);
+    const img = await watermark(await renderPage(r.file, n), (await passMark(r.user.id)) ?? r.user.email ?? r.user.phone ?? r.user.id);
     return new NextResponse(img, {
       headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex", "Content-Disposition": "inline" },
     });

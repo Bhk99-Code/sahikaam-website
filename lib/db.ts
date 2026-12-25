@@ -85,6 +85,26 @@ const MYSQL_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS lead_calls (
     mobile VARCHAR(20) PRIMARY KEY, pending_at BIGINT, result VARCHAR(10), result_at BIGINT
   ) CHARACTER SET utf8mb4`,
+  // The form of the passes (lib/pass.ts): who bought which order, and the WhatsApp line shown under the number. fresh = the account had never been used before this order.
+  `CREATE TABLE IF NOT EXISTS pass_orders (
+    order_id VARCHAR(36) PRIMARY KEY, user_id VARCHAR(36) NOT NULL, name VARCHAR(191) NOT NULL, mobile VARCHAR(20) NOT NULL, wa_line VARCHAR(10) NOT NULL,
+    fresh INT NOT NULL, lang VARCHAR(2) NOT NULL, signed_at BIGINT, created_at BIGINT NOT NULL, KEY pass_orders_user (user_id)
+  ) CHARACTER SET utf8mb4`,
+  // One monthly pass, from its approval to its end. It never writes into purchases: books bought for good stay untouched.
+  // state: new, live, pending (a debit failed, more tries follow), paused (by the buyer in the UPI app), stopped, failed, done, expired (never paid), double (paid twice, to be refunded).
+  // cut_ok = Razorpay has confirmed the end of the autopay. flag = something for the owner to look at.
+  `CREATE TABLE IF NOT EXISTS pass_subs (
+    id VARCHAR(36) PRIMARY KEY, user_id VARCHAR(36) NOT NULL, rzp_sub VARCHAR(60) NOT NULL UNIQUE, pay_url VARCHAR(191), state VARCHAR(10) NOT NULL,
+    first_amount INT NOT NULL, monthly INT NOT NULL, start_at BIGINT NOT NULL, paid_until BIGINT, email_key VARCHAR(191) NOT NULL, mobile VARCHAR(20) NOT NULL,
+    first_paid_at BIGINT, stop_at BIGINT, stopped_by VARCHAR(10), cut_ok INT NOT NULL DEFAULT 0, trouble_at BIGINT, reminded_for BIGINT, looked_at BIGINT, flag VARCHAR(20),
+    created_at BIGINT NOT NULL, KEY pass_subs_user (user_id), KEY pass_subs_state (state)
+  ) CHARACTER SET utf8mb4`,
+  // Razorpay plans made so far (k = key id + amount): a plan cannot be changed, so a new monthly price gets a new one.
+  `CREATE TABLE IF NOT EXISTS pass_plans (k VARCHAR(80) PRIMARY KEY, plan_id VARCHAR(60) NOT NULL) CHARACTER SET utf8mb4`,
+  // The page a monthly pass reader is on, for books not in purchases.
+  `CREATE TABLE IF NOT EXISTS pass_pages (
+    user_id VARCHAR(36) NOT NULL, product_slug VARCHAR(120) NOT NULL, page INT NOT NULL, at BIGINT NOT NULL, PRIMARY KEY (user_id, product_slug)
+  ) CHARACTER SET utf8mb4`,
 ];
 
 // Columns added after the first release. Each runs once; "duplicate column" errors are ignored.

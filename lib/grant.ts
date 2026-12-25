@@ -9,6 +9,8 @@ import { downloadToken } from "./downloadToken";
 import { GHAR_SLUG, isGhar } from "./ghar/server";
 import { noteSiteSale } from "./ghar/waPaid";
 import { purchaseToMeta } from "./meta";
+import { keepPerson, PASS_SLUG, stopMonthly, YEAR_SLUG } from "./pass";
+import { mailYear } from "./passMail";
 
 /**
  * Marks an order paid and gives the buyer access to the product
@@ -24,6 +26,9 @@ export async function markPaidAndGrant(razorpayOrderId: string, razorpayPaymentI
     console.error("amount mismatch", razorpayOrderId, paidAmountPaise, order.amount);
     return { ok: false as const, reason: "amount mismatch" };
   }
+
+  // A monthly pass opens books by itself (lib/pass.ts) and never stands in the library's list.
+  if (order.product_slug === PASS_SLUG) return { ok: true as const, orderId: order.id };
 
   // The page after payment and Razorpay's notice can come in the same moment: only the one that really changes the order sends anything.
   let wasAlreadyPaid = order.status === "paid";
@@ -45,6 +50,14 @@ export async function markPaidAndGrant(razorpayOrderId: string, razorpayPaymentI
     return { ok: true as const, orderId: order.id };
   }
   await grantProduct(order.user_id, order.product_slug, order.id);
+  if (order.product_slug === YEAR_SLUG) {
+    // Whoever pays for a year must not go on paying by the month.
+    await stopMonthly(order.user_id, "year").catch((e) => console.error("monthly pass not stopped", e));
+    if (await one("SELECT order_id FROM pass_orders WHERE order_id = ?", [order.id])) { // bought through the form of the passes, which has its own mail
+      if (!wasAlreadyPaid) { await keepPerson(order.id); mailYear(order.user_id, order.id); }
+      return { ok: true as const, orderId: order.id };
+    }
+  }
   // Only on the first paid transition — a guest checkout (app/checkout/[slug]/GuestCheckoutClient.tsx)
   // never verified a code, so this is how they get into their account: a one-tap link for an
   // email buyer, or the 6-digit code (used on Forgot password) for a phone buyer.

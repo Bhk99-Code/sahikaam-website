@@ -5,6 +5,7 @@ import { all, one, run } from "./db";
 import { ADMIN_EMAILS, SITE_URL } from "./env";
 import { payStepsByOrder } from "./ghar/paySteps";
 import { GHAR_SLUG, rules, SHORT_SLUG } from "./ghar/server";
+import { PASS_SLUG } from "./pass";
 import { cityLabel } from "../public/ghar/cities.js";
 import { STATES } from "../public/ghar/words.js";
 
@@ -103,7 +104,7 @@ export async function feed(afterVisit: number) {
     all<any>("SELECT who FROM wa_stops"),
     payStepsByOrder(),
   ]);
-  const title = (slug: string | null) => (slug === SHORT_SLUG ? "घर खर्च की छोटी रिपोर्ट, सिर्फ़ ढाँचा" : slug ? findProduct(slug)?.title ?? slug : null), chat = { utm_source: "whatsapp", utm_medium: "chat" };
+  const title = (slug: string | null) => (slug === SHORT_SLUG ? "घर खर्च की छोटी रिपोर्ट, सिर्फ़ ढाँचा" : slug === PASS_SLUG ? "किताबों का महीने वाला पास" : slug ? findProduct(slug)?.title ?? slug : null), chat = { utm_source: "whatsapp", utm_medium: "chat" };
   return {
     now: Date.now(),
     orders: orders.map((o) => ({

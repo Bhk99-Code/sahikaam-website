@@ -7,12 +7,16 @@ import { Icon } from "@/components/Icon";
 type Props = {
   slug: string; title: string; lang: string; languages: { lang: string; label: string }[];
   parts: string[]; part: number; startPage: number;
+  /** Pages turn like paper, and by a swipe (holders of a pass). */
+  turn?: boolean;
 };
 
-export function Reader({ slug, title, lang, languages, parts, part, startPage }: Props) {
+export function Reader({ slug, title, lang, languages, parts, part, startPage, turn = false }: Props) {
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  const leafRef = useRef<HTMLCanvasElement>(null);
+  const drawn = useRef(0), touch = useRef<{ x: number; y: number } | null>(null);
   const docRef = useRef<any>(null);
   const renderTask = useRef<any>(null);
   const [page, setPage] = useState(startPage);
@@ -89,6 +93,22 @@ export function Reader({ slug, title, lang, languages, parts, part, startPage }:
         const dpr = window.devicePixelRatio || 1;
         const cssW = Math.min(box.clientWidth - 24, 900) * zoom;
         const w = Math.min(bmp.width, Math.round(cssW * dpr));
+        // Turning: the old page (forward) or the new one (back) lies on top as a leaf and swings around the spine.
+        const leaf = leafRef.current, step = page - drawn.current;
+        const swing = turn && leaf && drawn.current && Math.abs(step) === 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches ? step : 0;
+        const copyTo = (from: CanvasImageSource, fw: number, fh: number) => { leaf!.width = fw; leaf!.height = fh; leaf!.getContext("2d")!.drawImage(from, 0, 0, fw, fh); };
+        if (swing === 1) copyTo(canvas, canvas.width, canvas.height);
+        if (swing === -1) copyTo(bmp, w, Math.round((bmp.height / bmp.width) * w));
+        if (swing) {
+          leaf!.style.display = "block";
+          const flat = "perspective(1800px) rotateY(0deg)", open = "perspective(1800px) rotateY(-105deg)";
+          const a = leaf!.animate([{ transform: swing === 1 ? flat : open, filter: "brightness(1)" }, { filter: "brightness(.8)" }, { transform: swing === 1 ? open : flat, filter: "brightness(1)" }], { duration: 380, easing: "ease-in-out", fill: "forwards" });
+          const end = () => { if (leaf!.dataset.n === String(page)) { a.cancel(); leaf!.style.display = "none"; } };
+          leaf!.dataset.n = String(page);
+          if (swing === -1) { await a.finished.catch(() => {}); if (leaf!.dataset.n !== String(page)) return; } else void a.finished.then(end, end);
+          if (swing === -1) setTimeout(end, 30);
+        } else if (leaf) { leaf.dataset.n = ""; leaf.style.display = "none"; }
+        drawn.current = page;
         canvas.width = w;
         canvas.height = Math.round((bmp.height / bmp.width) * w);
         canvas.style.width = `${cssW}px`;
@@ -114,7 +134,7 @@ export function Reader({ slug, title, lang, languages, parts, part, startPage }:
     renderTask.current?.cancel?.();
     renderTask.current = pdfPage.render({ canvasContext: canvas.getContext("2d")!, viewport });
     try { await renderTask.current.promise; } catch { /* cancelled */ }
-  }, [page, zoom, mode, pages, getBitmap]);
+  }, [page, zoom, mode, pages, getBitmap, turn]);
 
   useEffect(() => { if (status === "ready") render(); }, [status, render]);
   useEffect(() => {
@@ -227,7 +247,14 @@ export function Reader({ slug, title, lang, languages, parts, part, startPage }:
         <button aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(2.4, +(z + 0.2).toFixed(1)))} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10"><Icon name="zoomin" /></button>
       </header>
 
-      <div ref={boxRef} className="relative flex-1 overflow-auto overscroll-contain">
+      <div ref={boxRef} className="relative flex-1 overflow-auto overscroll-contain"
+        onTouchStart={turn ? (e) => { touch.current = e.touches.length === 1 && zoom <= 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; } : undefined}
+        onTouchEnd={turn ? (e) => {
+          const from = touch.current; touch.current = null;
+          if (!from) return;
+          const dx = e.changedTouches[0].clientX - from.x, dy = e.changedTouches[0].clientY - from.y;
+          if (Math.abs(dx) > 45 && Math.abs(dx) > 1.8 * Math.abs(dy)) go(page + (dx < 0 ? 1 : -1));
+        } : undefined}>
         <div className="mx-auto flex min-h-full w-max min-w-full justify-center p-3">
           {status === "loading" && <p className="self-center text-white/70">Opening your book…</p>}
           {status === "error" && (
@@ -239,6 +266,7 @@ export function Reader({ slug, title, lang, languages, parts, part, startPage }:
           <div className={`relative ${status === "ready" ? "" : "hidden"}`}>
             <canvas ref={canvasRef} draggable={false} onContextMenu={(e) => e.preventDefault()}
               className={`block bg-white shadow-2xl transition-[filter] duration-75 ${shield ? "blur-2xl brightness-0" : ""}`} />
+            {turn && <canvas ref={leafRef} aria-hidden="true" style={{ display: "none", transformOrigin: "left center" }} className={`pointer-events-none absolute inset-0 h-full w-full bg-white ${shield ? "blur-2xl brightness-0" : ""}`} />}
             {notice && <div role="alert" className="absolute inset-x-0 top-0 z-10 bg-black/80 px-4 py-3 text-center text-[14px] text-white">{notice}</div>}
             {shield && (
               <div className="absolute inset-0 flex items-center justify-center bg-[#0E0E10] px-6 text-center text-[15px] text-white/70">

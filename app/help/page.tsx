@@ -4,6 +4,8 @@ import { Icon } from "@/components/Icon";
 import { SectionTitle } from "@/components/SectionTitle";
 import { SUPPORT_EMAIL, SUPPORT_WHATSAPP } from "@/lib/env";
 import { BUSINESS } from "@/lib/business";
+import { monthRules } from "@/lib/pass";
+import { EN } from "@/lib/passWords";
 
 export const metadata: Metadata = { title: "Help center", alternates: { canonical: "/help" } };
 
@@ -27,7 +29,10 @@ const FAQS = [
   { q: "Can I sign in with my mobile number?", a: "Yes. Use your mobile number and password on the sign-in page. Add both your mobile and email in Profile, so either one opens the same library." },
 ];
 
-export default function Help() {
+export const dynamic = "force-dynamic";
+
+export default async function Help() {
+  const pass = (await monthRules()) ? [{ q: EN.faq[2][0], a: EN.faq[2][1] }, { q: "Will I know before the monthly pass is charged?", a: "Yes. Your bank or UPI app tells you at least 24 hours before each charge, and our email comes before that." }] : [];
   const mail = (s: string) => `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(s)}`;
   return (
     <div className="container-x max-w-3xl py-10 md:py-14">
@@ -50,7 +55,7 @@ export default function Help() {
       <section className="mt-12">
         <SectionTitle title="Common questions" />
         <div className="card divide-y divide-ink/[0.07] overflow-hidden">
-          {FAQS.map((f) => (
+          {[...FAQS, ...pass].map((f) => (
             <details key={f.q} className="group">
               <summary className="flex min-h-[60px] cursor-pointer list-none items-center gap-3 px-5 py-4 text-[15px] font-semibold text-cream">
                 <span className="flex-1">{f.q}</span>
