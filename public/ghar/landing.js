@@ -96,9 +96,9 @@ function show(v, focus = true){
 }
 function answer(){
   if (!Q) return;
-  $('half').innerHTML = t(T.start('<span class="mask" aria-hidden="true"></span>', lakhWord()));   // before the number the server sends no figure at all
+  $('half').innerHTML = `₹<span class="mask" aria-hidden="true"></span> ${lakhWord()}`;   // before the number the server sends no figure at all
   if (view !== 'answer') { $('range').textContent = ''; return; }
-  const [a, , u] = span(Q.low, 0, Q.crore); $('range').textContent = $('st1').textContent = t(T.start(a, u));
+  const [a, b, u] = span(Q.low, Q.high, Q.crore); $('range').textContent = $('st1').textContent = t(T.range(a, b, u));
   $('where').textContent = t(T.where(cityName()));
   const F = T.fact;
   $('facts').innerHTML = [[nf(Q.area) + ' sqft', F[0]], [`${Q.beds}BHK, ${t(T.fl(Q.floors))}`, F[1]]].map(([v, k]) => `<div><span>${t(k)}</span><b>${v}</b></div>`).join('');
@@ -170,7 +170,7 @@ $('form').addEventListener('input', e => {
   fail('err'); live(); keep();
 });
 /* wa = which wording of the WhatsApp line stood under the number box (index.html, q_wa): raise the 2 when the wording changes, also in lib/ghar/server.ts */
-/* one question to whoever does the sums: without a number only the lower end comes back */
+/* one question to whoever does the sums: without a number no figure comes back */
 async function ask(mobile, ev){
   if (!LIVE) { full = quoteFor(book, A); return publicView(full, SAVE, !!mobile); }
   const r = await fetch('/api/ghar/estimate', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({a: A, mobile, name: mobile ? $('nm').value.trim() : undefined, lang: L, ev, wa: mobile && $('waline') ? L + '-2' : undefined})});
