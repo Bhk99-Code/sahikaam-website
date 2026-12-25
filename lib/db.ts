@@ -50,6 +50,20 @@ const MYSQL_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS meta_orders (
     order_id VARCHAR(36) PRIMARY KEY, browser TEXT NOT NULL, created_at BIGINT NOT NULL
   ) CHARACTER SET utf8mb4`,
+  // WhatsApp (lib/whatsapp.ts). who = "+91…", or WhatsApp's own id for a person who hides the number.
+  // wa_chats: the answers given so far in a chat. wa_seen: messages already handled (as a hash). wa_stops: never write first to these.
+  `CREATE TABLE IF NOT EXISTS wa_chats (who VARCHAR(150) PRIMARY KEY, state TEXT NOT NULL, updated_at BIGINT NOT NULL) CHARACTER SET utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS wa_seen (id VARCHAR(64) PRIMARY KEY, seen_at BIGINT NOT NULL) CHARACTER SET utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS wa_stops (who VARCHAR(150) PRIMARY KEY, stopped_at BIGINT NOT NULL) CHARACTER SET utf8mb4`,
+  // wa_chain: the follow-up of one number, at most 2 messages (lib/ghar/waFollow.ts).
+  `CREATE TABLE IF NOT EXISTS wa_chain (
+    mobile VARCHAR(20) PRIMARY KEY, lead_id VARCHAR(36) NOT NULL, step INT NOT NULL, next_at BIGINT, ended VARCHAR(20), created_at BIGINT NOT NULL
+  ) CHARACTER SET utf8mb4`,
+  // wa_sales: a report sold inside a chat. done = files already sent; next_at = when to look again (lib/ghar/waSale.ts).
+  `CREATE TABLE IF NOT EXISTS wa_sales (
+    order_id VARCHAR(36) PRIMARY KEY, who VARCHAR(150) NOT NULL, url VARCHAR(191) NOT NULL, expires_at BIGINT NOT NULL, created_at BIGINT NOT NULL,
+    next_at BIGINT, done INT NOT NULL DEFAULT 0, tries INT NOT NULL DEFAULT 0, sent_at BIGINT
+  ) CHARACTER SET utf8mb4`,
 ];
 
 // Columns added after the first release. Each runs once; "duplicate column" errors are ignored.
