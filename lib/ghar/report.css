@@ -143,3 +143,21 @@ h2,h3,h4,.hd,.k,.sec>p{break-after:avoid}
 }
 .save1{font-size:1.25rem;font-weight:700;color:var(--deep)}
 .kv dd small{font-weight:400}
+/* the short report's last page: three parts of the full report from another house. In print it keeps the full report's letter size, so it fits one page */
+.smp{position:relative;margin-top:3rem;border-top:.25rem dashed var(--deep);padding-top:1rem}
+.flag{background:var(--deep);color:#fff;border-radius:1rem;padding:.75rem var(--pad)}
+.flag b{display:block;font-size:1.75rem;line-height:2.25rem;font-weight:800}
+.flag span{display:block;font-weight:600}
+.which{color:var(--soft);margin-top:.75rem}
+.wm{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+.wm i{position:absolute;left:0;width:100%;text-align:center;font-style:normal;font-weight:800;font-size:6rem;line-height:1;color:rgba(184,58,10,.1);transform:rotate(-28deg)}
+.wm i:nth-child(1){top:18%}.wm i:nth-child(2){top:46%}.wm i:nth-child(3){top:74%}
+.smp .books{margin-bottom:2rem}.smp .btn+small{margin-top:.5rem}.smp .ask>div:first-child{flex:1}
+@media print{
+.smp{break-before:page;margin-top:0;border-top:0;padding-top:0;font-size:8.8pt;line-height:12.4pt}
+.smp h3,.smp .hd b{font-size:10.5pt;line-height:14pt}.smp .no{width:15pt;height:15pt;line-height:15pt;border-radius:4pt}.smp small{font-size:8pt;line-height:11pt}
+.smp td,.smp th{font-size:8.8pt;line-height:11.8pt;padding-top:.6pt;padding-bottom:.6pt}.smp thead th{font-size:8pt;line-height:11pt}.smp .k th,.smp .k td{padding-top:2pt}
+.smp .card{margin-top:6pt}.smp .hd{padding-top:3pt;padding-bottom:3pt}.smp .bd{padding-top:1pt;padding-bottom:3pt}
+.smp .flag{padding:5pt 12pt;border-radius:8pt}.smp .flag b{font-size:17pt;line-height:21pt}.smp .which{margin-top:4pt}
+.smp .books{margin-bottom:0}.smp .books .bd{gap:14pt;padding-top:5pt;padding-bottom:5pt}.smp .btn{white-space:nowrap;padding:4pt 12pt;border-radius:7pt}.smp .btn+small{margin-top:2pt}.wm i{font-size:96pt}
+}

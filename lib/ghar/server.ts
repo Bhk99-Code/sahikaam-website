@@ -63,10 +63,19 @@ const WHO = /<p class="who">[\s\S]*?<\/p>|<!--who-->/;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 /** A kept report with another name on it. Nothing else in it changes, so its rates stay those of the day of sale. */
 export const withName = (html: string, name: string) => html.replace(WHO, () => `<p class="who">${html.includes('<html lang="en">') ? "Customer" : "ग्राहक"}: <b>${esc(name)}</b></p>`);
+/** The house on the short report's sample page. Made up, never a customer's. The second one stands in when the buyer's own house has as many bedrooms as the first. */
+const EXAMPLES: Answers[] = [
+  { city: "Indore", w: 30, l: 40, floors: 1, beds: 2, cars: 1, balconies: 0, extra: 1, size: 1, wall: 0, extras: [] },
+  { city: "Jaipur", w: 30, l: 50, floors: 2, beds: 3, cars: 1, balconies: 1, extra: 1, size: 1, wall: 0, extras: [] },
+];
+function exampleFor(a: Answers, lang: "hi" | "en") {
+  const x = EXAMPLES.find((e) => e.beds !== a.beds)!, Q = quoteFor(rules(), x);
+  return Q.ok ? { Q, city: cityLabel(x.city, lang), plot: `${x.w}×${x.l}`, price: GHAR_PRICE } : null;
+}
 export function reportPage(a: Answers, name: string, lang: "hi" | "en", short = false) {
   const logo = "data:image/svg+xml;base64," + Buffer.from(fs.readFileSync(path.join(process.cwd(), "public", "ghar", "logo.svg"))).toString("base64");
   const Q = quoteFor(rules(), a), city = cityLabel(a.city, lang), EN = JSON.parse(text("report-en.json"));
-  const body = (short ? shortBody(Q, name, city, EN, lang, GHAR_DOCS.filter((_, i) => docPath(i)).length) : reportBody(Q, name, city, savings(), EN, lang)).replaceAll('src="logo.svg"', `src="${logo}"`);
+  const body = (short ? shortBody(Q, name, city, EN, lang, GHAR_DOCS.filter((_, i) => docPath(i)).length, exampleFor(a, lang)) : reportBody(Q, name, city, savings(), EN, lang)).replaceAll('src="logo.svg"', `src="${logo}"`);
   return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title>SahiKaam ghar kharch report</title><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700;800&display=block"><style>${text("report.css")}${short ? "@media print{html{font-size:11.5pt}}" : ""}</style></head><body>${name ? body : body.replace(WHO, "<!--who-->")}</body></html>`;
 }
 
