@@ -41,12 +41,12 @@ export async function POST(req: Request) {
   const reply = (rzpId: string, orderId: string, url?: string) => NextResponse.json({ orderId: rzpId, amount, id: orderId, token: downloadToken(orderId), ...(url ? { url } : {}) });
 
   // Pressing Pay again within 15 minutes goes back to the same unpaid order, if buyer and total are the same.
-  const old = await one<{ id: string; lead: string; razorpay_order_id: string }>(
-    "SELECT o.id, l.id AS lead, o.razorpay_order_id FROM house_leads l JOIN orders o ON o.id = l.order_id WHERE l.parent_id = ? AND o.user_id = ? AND o.addon_slug = ? AND o.amount = ? AND o.status = 'created' AND o.created_at > ? ORDER BY o.created_at DESC",
+  const old = await one<{ id: string; lead_row: string; razorpay_order_id: string }>(
+    "SELECT o.id, l.id AS lead_row, o.razorpay_order_id FROM house_leads l JOIN orders o ON o.id = l.order_id WHERE l.parent_id = ? AND o.user_id = ? AND o.addon_slug = ? AND o.amount = ? AND o.status = 'created' AND o.created_at > ? ORDER BY o.created_at DESC",
     [lead.id, user.id, BOOKS_SLUG, amount, now - 15 * 60_000]);
   const asPage = b.page === true, again = old ? await reuse(asPage, old.id, old.razorpay_order_id) : null;
   if (old && again !== null) {
-    await run("UPDATE house_leads SET name = ?, lang = ?, report_html = ? WHERE id = ?", [name, lang, html, old.lead]);
+    await run("UPDATE house_leads SET name = ?, lang = ?, report_html = ? WHERE id = ?", [name, lang, html, old.lead_row]);
     await rememberBrowser(req, old.id);
     return reply(old.razorpay_order_id, old.id, again);
   }
