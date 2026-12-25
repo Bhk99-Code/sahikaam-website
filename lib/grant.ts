@@ -24,11 +24,13 @@ export async function markPaidAndGrant(razorpayOrderId: string, razorpayPaymentI
     return { ok: false as const, reason: "amount mismatch" };
   }
 
-  const wasAlreadyPaid = order.status === "paid";
+  // The page after payment and Razorpay's notice can come in the same moment: only the one that really changes the order sends anything.
+  let wasAlreadyPaid = order.status === "paid";
   if (!wasAlreadyPaid) {
-    await run("UPDATE orders SET status = 'paid', razorpay_payment_id = ?, paid_at = ? WHERE id = ? AND status <> 'paid'",
+    const first = await run("UPDATE orders SET status = 'paid', razorpay_payment_id = ?, paid_at = ? WHERE id = ? AND status <> 'paid'",
       [razorpayPaymentId, Date.now(), order.id]);
-    purchaseToMeta(order);
+    if (first.changes) purchaseToMeta(order);
+    else wasAlreadyPaid = true;
   }
   // The house-cost report is not a library book: its buyer downloads it on the page and needs no library sign-in.
   // Books bought in the same payment (addon_slug) do go to the library, and their sign-in link goes to the email.

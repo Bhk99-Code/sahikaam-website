@@ -11,6 +11,8 @@ export async function hit(k: string, limit: number, windowMs: number): Promise<b
     return true;
   }
   await run("DELETE FROM rate_limits WHERE k = ?", [k]);
-  await run("INSERT INTO rate_limits (k, hits, window_start) VALUES (?, 1, ?)", [k, now]);
+  // Two requests can come in the same moment; the second finds the row already there and only adds its hit.
+  try { await run("INSERT INTO rate_limits (k, hits, window_start) VALUES (?, 1, ?)", [k, now]); }
+  catch { await run("UPDATE rate_limits SET hits = hits + 1 WHERE k = ?", [k]); }
   return true;
 }

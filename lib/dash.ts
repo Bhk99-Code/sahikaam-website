@@ -106,7 +106,7 @@ export async function feed(afterVisit: number) {
   return {
     now: Date.now(),
     orders: orders.map((o) => ({
-      id: o.id, slug: o.product_slug, title: title(o.product_slug), addon: title(o.addon_slug), amount: Number(o.amount), coupon: o.coupon_code, rzp: o.wa ? null : o.razorpay_order_id,
+      id: o.id, slug: o.product_slug, title: title(o.product_slug), addon: title(o.addon_slug), amount: Number(o.amount), coupon: o.coupon_code, rzp: o.wa || String(o.razorpay_order_id ?? "").startsWith("plink_") ? null : o.razorpay_order_id,
       status: o.status, created: Number(o.created_at), paid: o.paid_at ? Number(o.paid_at) : null, name: o.lead_name || o.name, email: o.email, phone: o.mobile || o.phone,
       ...(o.answers ? house(o.answers) : { city: o.city || "", state: "" }), whatsapp: Boolean(o.wa), utm: parse(o.utm ?? o.lead_utm ?? (o.wa || o.lead_source === "whatsapp" ? JSON.stringify(chat) : "{}")), mine: mine(o.email, o.mobile || o.phone), steps: steps.get(o.id) ?? [],
     })),

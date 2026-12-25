@@ -8,8 +8,8 @@ import { isRazorpayConfigured } from "@/lib/env";
 import { hit } from "@/lib/rateLimit";
 import { rememberSource } from "@/lib/dash";
 import { rememberBrowser } from "@/lib/meta";
-import { createRazorpayOrder } from "@/lib/razorpay";
 import { BOOKS_SLUG, booksOffer, withoutBooksAd } from "@/lib/ghar/books";
+import { reuse, startPayment } from "@/lib/ghar/payPage";
 import { GHAR_PRICE, GHAR_SLUG, gharReady, reportPage } from "@/lib/ghar/server";
 
 const no = (error: string, status: number, more = {}) => NextResponse.json({ error, ...more }, { status });
@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   if (!(await hit(`ghar-books:${ip}`.slice(0, 190), 120, 3_600_000))) return no("too many", 429);
   const b = await req.json().catch(() => ({} as any)), name = String(b.name ?? "").replace(/\s+/g, " ").trim().slice(0, 60), id = parseSingleBoxIdentity(b.email);
   if (!name || !id) return no("name and email needed", 400);
-  const lead = await one<{ id: string; answers: string }>("SELECT id, answers FROM house_leads WHERE id = ?", [String(b.lead ?? "")]);
+  const lead = await one<{ id: string; mobile: string; answers: string }>("SELECT id, mobile, answers FROM house_leads WHERE id = ?", [String(b.lead ?? "")]);
   if (!lead) return no("estimate not found", 404);
   if (!isRazorpayConfigured || !gharReady()) return no("payment not ready", 503);
   const offer = booksOffer();
@@ -38,21 +38,22 @@ export async function POST(req: Request) {
   if (await ownsProduct(user.id, BOOKS_SLUG)) return no("owned", 409);
 
   const lang = b.lang === "en" ? "en" : "hi", html = withoutBooksAd(reportPage(JSON.parse(lead.answers), name, lang)), now = Date.now();
-  const reply = (rzpId: string, orderId: string) => NextResponse.json({ orderId: rzpId, amount, id: orderId, token: downloadToken(orderId) });
+  const reply = (rzpId: string, orderId: string, url?: string) => NextResponse.json({ orderId: rzpId, amount, id: orderId, token: downloadToken(orderId), ...(url ? { url } : {}) });
 
   // Pressing Pay again within 15 minutes goes back to the same unpaid order, if buyer and total are the same.
   const old = await one<{ id: string; lead: string; razorpay_order_id: string }>(
     "SELECT o.id, l.id AS lead, o.razorpay_order_id FROM house_leads l JOIN orders o ON o.id = l.order_id WHERE l.parent_id = ? AND o.user_id = ? AND o.addon_slug = ? AND o.amount = ? AND o.status = 'created' AND o.created_at > ? ORDER BY o.created_at DESC",
     [lead.id, user.id, BOOKS_SLUG, amount, now - 15 * 60_000]);
-  if (old) {
+  const asPage = b.page === true, again = old ? await reuse(asPage, old.id, old.razorpay_order_id) : null;
+  if (old && again !== null) {
     await run("UPDATE house_leads SET name = ?, lang = ?, report_html = ? WHERE id = ?", [name, lang, html, old.lead]);
     await rememberBrowser(req, old.id);
-    return reply(old.razorpay_order_id, old.id);
+    return reply(old.razorpay_order_id, old.id, again);
   }
   // Each order keeps its own copy of the estimate, so the report-only order of the same estimate is never touched.
   const orderId = crypto.randomUUID();
   let rzp;
-  try { rzp = await createRazorpayOrder(amount, orderId, { product: GHAR_SLUG, addon: BOOKS_SLUG, user_id: user.id }); }
+  try { rzp = await startPayment(asPage, amount, orderId, lead.mobile, name, { product: GHAR_SLUG, addon: BOOKS_SLUG, user_id: user.id }, true); }
   catch (e) { console.error(e); return no("payment gateway", 502); }
   await run("INSERT INTO house_leads (id, mobile, name, answers, low, high, lang, source, order_id, report_html, created_at, parent_id) SELECT ?, mobile, ?, answers, low, high, ?, 'with books', ?, ?, ?, id FROM house_leads WHERE id = ?",
     [crypto.randomUUID(), name, lang, orderId, html, now, lead.id]);
@@ -60,5 +61,5 @@ export async function POST(req: Request) {
     [orderId, user.id, GHAR_SLUG, BOOKS_SLUG, amount, rzp.id, now]);
   await rememberBrowser(req, orderId);
   await rememberSource(req, orderId);
-  return reply(rzp.id, orderId);
+  return reply(rzp.id, orderId, rzp.url);
 }

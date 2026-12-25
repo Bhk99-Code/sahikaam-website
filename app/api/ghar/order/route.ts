@@ -8,11 +8,12 @@ import { hit } from "@/lib/rateLimit";
 import { confirmGharOrder } from "@/lib/ghar/confirm";
 import { rememberSource } from "@/lib/dash";
 import { rememberBrowser } from "@/lib/meta";
-import { createRazorpayOrder } from "@/lib/razorpay";
+import { reuse, startPayment } from "@/lib/ghar/payPage";
 import { GHAR_PRICE, GHAR_SLUG, gharReady, reportPage } from "@/lib/ghar/server";
 
 // The token opens nothing until the order is paid. The page keeps it before the payment window opens, so a reload cannot lose the report.
-const reply = (rzpId: string, id: string) => NextResponse.json({ orderId: rzpId, amount: GHAR_PRICE, id, token: downloadToken(id) });
+// url is there only when the page asked for Razorpay's own page (page: true, lib/ghar/payPage.ts).
+const reply = (rzpId: string, id: string, url?: string) => NextResponse.json({ orderId: rzpId, amount: GHAR_PRICE, id, token: downloadToken(id), ...(url ? { url } : {}) });
 
 /** Is this order paid? The page asks after a reload, or when the payment window closed without a word. */
 export async function GET(req: Request) {
@@ -34,10 +35,11 @@ export async function POST(req: Request) {
   // Pressing Pay again within 15 minutes goes back to the same unpaid order; a paid one is never sold twice.
   const old = lead.order_id ? await one<{ id: string; razorpay_order_id: string; status: string; created_at: number; user_id: string }>("SELECT id, razorpay_order_id, status, created_at, user_id FROM orders WHERE id = ?", [lead.order_id]) : null;
   if (old?.status === "paid") return NextResponse.json({ error: "already paid" }, { status: 409 });
-  if (old?.status === "created" && old.user_id === user.id && now - Number(old.created_at) < 15 * 60_000) {
+  const asPage = b.page === true, again = old?.status === "created" && old.user_id === user.id && now - Number(old.created_at) < 15 * 60_000 ? await reuse(asPage, old.id, old.razorpay_order_id) : null;
+  if (old && again !== null) {
     await run("UPDATE house_leads SET name = ?, report_html = ? WHERE id = ?", [name, html, lead.id]);
     await rememberBrowser(req, old.id);
-    return reply(old.razorpay_order_id, old.id);
+    return reply(old.razorpay_order_id, old.id, again);
   }
   // An older unpaid order may still be paid from a bank page left open, so it keeps its own copy of the lead.
   let leadId = lead.id;
@@ -47,11 +49,11 @@ export async function POST(req: Request) {
   }
   const orderId = crypto.randomUUID();
   let rzp;
-  try { rzp = await createRazorpayOrder(GHAR_PRICE, orderId, { product: GHAR_SLUG, user_id: user.id }); }
+  try { rzp = await startPayment(asPage, GHAR_PRICE, orderId, lead.mobile, name, { product: GHAR_SLUG, user_id: user.id }, b.long === true); }
   catch (e) { console.error(e); return NextResponse.json({ error: "payment gateway" }, { status: 502 }); }
   await run("INSERT INTO orders (id, user_id, product_slug, amount, coupon_code, razorpay_order_id, status, created_at) VALUES (?, ?, ?, ?, NULL, ?, 'created', ?)", [orderId, user.id, GHAR_SLUG, GHAR_PRICE, rzp.id, now]);
   await run("UPDATE house_leads SET name = ?, order_id = ?, report_html = ? WHERE id = ?", [name, orderId, html, leadId]);
   await rememberBrowser(req, orderId);
   await rememberSource(req, orderId);
-  return reply(rzp.id, orderId);
+  return reply(rzp.id, orderId, rzp.url);
 }

@@ -33,6 +33,14 @@ export async function createPaymentLink(amountRupees: number, orderId: string, c
   return (await res.json()) as { id: string; short_url: string };
 }
 
+/** The address of a payment link that can still be paid, else null. */
+export async function paymentLinkUrl(id: string): Promise<string | null> {
+  const res = await fetch(`${API}/payment_links/${encodeURIComponent(id)}`, { headers: { Authorization: authHeader() }, cache: "no-store", signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error("Razorpay payment link failed: " + res.status);
+  const l = await res.json();
+  return l.status === "created" && typeof l.short_url === "string" ? l.short_url : null;
+}
+
 /** The captured payment of an order, asked from Razorpay itself. For a buyer whose page closed before it could confirm the payment. */
 export async function capturedPayment(razorpayOrderId: string): Promise<{ id: string; amount: number } | null> {
   if (razorpayOrderId.startsWith("plink_")) {
