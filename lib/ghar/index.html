@@ -83,10 +83,13 @@
       <div class="card" id="buy">
         <div id="first"><p style="margin-bottom:14px" data-t="first">रिपोर्ट आपके घर के हिसाब से बनती है, इसलिए पहले 10 सवालों के जवाब दीजिए।</p><a class="btn go" href="#ask" data-t="start">सवाल शुरू कीजिए</a></div>
         <form id="pay" novalidate hidden>
+          <fieldset class="pick" id="pick" aria-label="अपने घर की रिपोर्ट चुनिए">
+            <label><input type="radio" name="kind" value="full" checked><span><b data-t="o_full">पूरे घर की रिपोर्ट</b><em>₹{full}</em><small><span data-t="o_fulls">हर सामान, मज़दूरी और बचत का हिसाब</span><span id="o_docs" data-t="o_docs">, साथ में चारों कागज़</span></small></span></label>
+            <label><input type="radio" name="kind" value="short"><span><b data-t="o_short">सिर्फ़ ढाँचे का सामान</b><em>₹{short}</em><small data-t="o_shorts">सीमेंट, सरिया, ईंट, रेत और गिट्टी, बिना मज़दूरी के</small></span></label>
+          </fieldset>
           <p class="err" id="err3" role="alert" hidden></p>
-          <button class="go take" id="paybtn"><b data-t="o_full">पूरे घर की रिपोर्ट</b><em>₹{full}</em><small><span data-t="o_fulls">हर सामान, मज़दूरी और बचत का हिसाब</span><span id="o_docs" data-t="o_docs">, साथ में चारों कागज़</span></small></button>
-          <button class="take" id="payshort"><b data-t="o_short">सिर्फ़ ढाँचे का सामान</b><em>₹{short}</em><small data-t="o_shorts">सीमेंट, सरिया, ईंट, रेत और गिट्टी, बिना मज़दूरी के</small></button>
-          <p class="s fine" data-t="p_fine">दबाते ही पेमेंट का पेज खुलेगा। UPI, कार्ड और नेट बैंकिंग। अकाउंट नहीं बनाना है। पैसा दो बार कटे या रिपोर्ट न खुले तो पैसा वापस होता है।</p>
+          <button class="go" id="paybtn" data-t="p_btn">₹{full} का पेमेंट कीजिए</button>
+          <p class="s fine" data-t="p_fine">UPI, कार्ड और नेट बैंकिंग। अकाउंट नहीं बनाना है। पैसा दो बार कटे या रिपोर्ट न खुले तो पैसा वापस होता है।</p>
         </form>
         <div class="mock" id="mock" hidden><h3 data-t="m_h">नमूना भुगतान</h3><p data-t="m_t">असली साइट पर यहाँ Razorpay की ₹{full} वाली खिड़की खुलेगी।</p><button type="button" class="go" id="paid" data-t="m_ok">भुगतान हो गया, ऐसा मानिए</button><button type="button" class="link" id="nopay" data-t="m_no">वापस</button></div>
         <div class="done" id="done" tabindex="-1" hidden><p class="lab" data-t="d_ok">₹{full} मिल गए</p><h3 id="d_h"></h3>

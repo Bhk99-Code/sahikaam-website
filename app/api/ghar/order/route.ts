@@ -48,8 +48,11 @@ export async function POST(req: Request) {
   catch (e) { console.error(e); return NextResponse.json({ error: "payment gateway" }, { status: 502 }); }
   await run("INSERT INTO orders (id, user_id, product_slug, amount, coupon_code, razorpay_order_id, status, created_at) VALUES (?, ?, ?, ?, NULL, ?, 'created', ?)", [orderId, user.id, GHAR_SLUG, GHAR_PRICE, rzp.id, now]);
   // An older unpaid order may still be paid from a bank page left open, so a copy of the lead with its report stays with it. The lead itself goes with the newest order.
-  if (old) await run("INSERT INTO house_leads (id, mobile, name, answers, low, high, lang, source, order_id, report_html, created_at) SELECT ?, mobile, name, answers, low, high, lang, 'again', order_id, report_html, ? FROM house_leads WHERE id = ?", [crypto.randomUUID(), now, lead.id]);
+  // One order belongs to one row, so the copy gets the older order only after the lead has let go of it.
+  const copy = crypto.randomUUID();
+  if (old) await run("INSERT INTO house_leads (id, mobile, name, answers, low, high, lang, source, report_html, created_at) SELECT ?, mobile, name, answers, low, high, lang, 'again', report_html, ? FROM house_leads WHERE id = ?", [copy, now, lead.id]);
   await run("UPDATE house_leads SET name = ?, order_id = ?, report_html = ? WHERE id = ?", [name || null, orderId, html, lead.id]);
+  if (old) await run("UPDATE house_leads SET order_id = ? WHERE id = ?", [old.id, copy]);
   await rememberBrowser(req, orderId);
   await rememberSource(req, orderId);
   return reply(rzp.id, orderId, rzp.url);

@@ -172,9 +172,13 @@ footer a{display:inline-block;padding:8px 9px}
 .cmp i{display:block;margin:0 auto;padding:0;background:none;border-radius:0}
 .cmp .y{width:18px;height:10px;border:solid var(--or);border-width:0 0 3.5px 3.5px;transform:translateY(-3px) rotate(-45deg)}
 .cmp .n{width:12px;height:2.5px;border-radius:2px;background:#cdbdb2}
+.pick{border:0;padding:0;margin:0 0 16px;min-width:0}
+.pick label{display:block;position:relative;margin-top:10px}.pick label:first-child{margin-top:0}
+.pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;min-height:0;margin:0;cursor:pointer}
+.pick label>span{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;border:2px solid #dcc6b7;border-radius:14px;padding:13px 14px 13px 48px}
+.pick label>span:before{content:"";position:absolute;left:14px;top:16px;width:22px;height:22px;box-sizing:border-box;border:2px solid #b99f8f;border-radius:50%;background:#fff}
+.pick b{font-size:19px;line-height:1.3}.pick em{font-style:normal;font-weight:800;font-size:28px;line-height:1.1;grid-row:1/3;grid-column:2}.pick small{font-size:15px;line-height:1.35}
+.pick input:checked+span{background:#fff0e7;border-color:var(--or)}.pick input:checked+span:before{border:6px solid var(--or)}.pick input:checked+span em{color:var(--deep)}
+.pick input:focus-visible+span{outline:3px solid #ff9a6b;outline-offset:2px}
 /* the two reports: a press on one goes straight to its payment */
-.take{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;text-align:left;padding:14px 16px;margin-top:12px;border:2px solid var(--or);background:#fff;color:var(--ink)}
-.take b{font-size:20px;line-height:1.3}.take em{font-style:normal;font-weight:800;font-size:30px;line-height:1.1;grid-row:1/3;grid-column:2;color:var(--deep)}
-.take small{font-weight:400;font-size:15px;line-height:1.35}
-.take.go{color:#fff;background:var(--or)}.take.go:hover{background:var(--deep)}.take.go em,.take.go small{color:#fff}
 #kit .card{margin-top:0}

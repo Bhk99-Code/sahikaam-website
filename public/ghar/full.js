@@ -18,7 +18,7 @@ function show(){
   if (OFFER) { all('[data-price=books]').forEach(e => { e.textContent = rs(OFFER.price); }); all('[data-price=both]').forEach(e => { e.textContent = rs(REPORT + OFFER.price); }); $('was').hidden = !OFFER.mrp; $('was').textContent = OFFER.mrp ? rs(OFFER.mrp) : ''; }
   $('take-2').checked = books; $('take-1').checked = !books; $('b-line').hidden = !books; $('total').textContent = r;
   $('bmf').hidden = !books; $('bdone').hidden = !books; if (!books) { $('err4').hidden = true; }
-  put('p_btn', books ? `${r} देकर दोनों लीजिए` : `${r} दीजिए और रिपोर्ट लीजिए`, books ? `Pay ${r} for both` : `Pay ${r} and get the report`);
+  put('p_btn', books ? `${r} देकर दोनों लीजिए` : `${r} का पेमेंट कीजिए`, books ? `Pay ${r} for both` : `Pay ${r}`);
   put('p_fine', books ? 'UPI, कार्ड और नेट बैंकिंग। पैसा दो बार कटे, या रिपोर्ट या किताबें न खुलें और हम ठीक न कर पाएँ, तो पैसा वापस होता है।' : FINE[0], books ? 'UPI, cards and net banking. You get your money back if you are charged twice, or if the report or the books do not open and we cannot fix it.' : FINE[1]);
   put('m_t', `असली साइट पर यहाँ Razorpay की ${r} वाली खिड़की खुलेगी।`, `On the real site, the ${r} Razorpay window opens here.`);
   put('d_ok', `${r} मिल गए`, `${r} received`);
