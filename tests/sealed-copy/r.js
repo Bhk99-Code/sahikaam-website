@@ -6,8 +6,8 @@ await post("/api/visit",JSON.stringify({p:"/"}),{"user-agent":"Phone"});await wa
 const lead=async(m,wa="hi-2",lang="hi")=>(await (await post("/api/ghar/estimate",{a:{city:"Nagpur",w:30,l:50+(n++%20),floors:2,beds:3,cars:1,balconies:1,extra:1,size:1,wall:1,extras:[]},mobile:m,lang,wa})).json()).lead;
 const note=(oid,amount,pid)=>{const b=JSON.stringify({event:"payment.captured",payload:{payment:{entity:{id:pid,order_id:oid,currency:"INR",amount:amount*100}}}});return post("/api/webhooks/razorpay",b,{"x-razorpay-signature":hm("hook",b)})};
 const check=(oid,pid)=>post("/api/checkout/verify-guest",{razorpay_order_id:oid,razorpay_payment_id:pid,razorpay_signature:hm("sec",oid+"|"+pid)});
-const one=async(m,wa,lang="hi")=>({amount:499,...(await (await post("/api/ghar/order",{lead:await lead(m,wa,lang),name:"Sita",lang})).json())});
-const set=async(m,i)=>{const b={lead:await lead(m),name:"Mina",email:`mina${i}@example.com`,lang:"hi"},T=(await (await post("/api/ghar/order-books",{...b,total:1})).json()).offer;return {to:b.email,...(await (await post("/api/ghar/order-books",{...b,total:499+T.price})).json())}};
+const one=async(m,wa,lang="hi")=>({amount:199,...(await (await post("/api/ghar/order",{lead:await lead(m,wa,lang),name:"Sita",lang})).json())});
+const set=async(m,i)=>{const b={lead:await lead(m),name:"Mina",email:`mina${i}@example.com`,lang:"hi"},T=(await (await post("/api/ghar/order-books",{...b,total:1})).json()).offer;return {to:b.email,...(await (await post("/api/ghar/order-books",{...b,total:199+T.price})).json())}};
 const books=async i=>({to:`gita${i}@example.com`,...(await (await post("/api/checkout/create-order",{slug:"ghar-banao-sahi",guestContact:`gita${i}@example.com`})).json())});
 // the page after payment and Razorpay's notice, twice each, in the same moment
 const pay=async(name,o,given)=>{const p="pay_"+o.orderId,t0=Date.now(),r=await Promise.all([check(o.orderId,p),note(o.orderId,o.amount,p),check(o.orderId,p),note(o.orderId,o.amount,p)]),ms=Date.now()-t0;await wait(700);
