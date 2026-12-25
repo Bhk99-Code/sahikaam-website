@@ -13,6 +13,7 @@ export { getUser } from "./auth";
  * goes live immediately, no rebuild needed — same persistent-storage pattern as BOOKS_DIR etc.
  */
 import { productsReadPath } from "./storage";
+import { passSettings, yearOffer, yearPrice } from "./passSettings";
 const THEME_ACCENT = "#FF6A3D";
 
 function buildProducts(raw: any[]): Product[] {
@@ -52,7 +53,22 @@ function buildProducts(raw: any[]): Product[] {
   }
   // Bundles without an explicit MRP show the total of their books as the MRP.
   for (const p of products) if (p.type === "bundle" && p.mrp == null) p.mrp = p.bundle_items.reduce((n, s) => n + (products.find((x) => x.slug === s)?.price ?? 0), 0) || null;
+  const pass = products.find((p) => p.slug === "all-access");
+  if (pass) pricePass(pass);
   return products;
+}
+
+/**
+ * While the passes are switched on (/admin/passes) the yearly pass takes its price from there, worked out each time it is asked,
+ * so the launch offer ends by itself. No coupon comes on top. Switched off: everything as in products.json.
+ */
+function pricePass(p: Product) {
+  const { price, mrp, no_coupon } = p, on = () => passSettings().on;
+  Object.defineProperties(p, {
+    price: { enumerable: true, get: () => (on() ? yearPrice() : price) },
+    mrp: { enumerable: true, get: () => (yearOffer() ? passSettings().year : mrp) },
+    no_coupon: { enumerable: true, get: () => on() || no_coupon },
+  });
 }
 
 let cache: { file: string; mtimeMs: number; products: Product[] } | null = null;

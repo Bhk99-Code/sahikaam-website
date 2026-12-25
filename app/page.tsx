@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { passSettings } from "@/lib/passSettings";
+import { monthLine } from "@/lib/passWords";
 import { getProducts, getLibrary, getUser, bundleCovers, findProduct, getPlans } from "@/lib/data";
 import { ProductCard } from "@/components/ProductCard";
 import { SectionTitle } from "@/components/SectionTitle";
@@ -377,6 +379,7 @@ function PlanSection({ allAccess, cheapest, covers }: { allAccess: Product; chea
             {getPlans(allAccess).filter((p) => p.slug !== allAccess.slug).map((p) => (
               <p key={p.slug} className="mt-1 text-[14px] text-fog">or {accessLabel(p.access_days).replace(" access", "")} for <b className="text-cream">{rupees(p.price)}</b></p>
             ))}
+            {passSettings().on && <p className="mt-2 text-[14px] text-cream-2">Or monthly: {monthLine(passSettings())}</p>}
             <div className="mt-5 grid flex-1 items-center gap-6 sm:grid-cols-[1fr_auto]">
               <ul className="space-y-3 text-[15px] text-cream-2">
                 {allAccess.learn.map((t) => (

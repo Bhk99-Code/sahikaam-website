@@ -78,6 +78,7 @@ export function saveProduct(slug: string | null, e: ProductInput): Result & { sl
 
   const catalog = readCatalog();
   let p = slug ? catalog.products.find((x) => x.slug === slug) : null;
+  const isNew = !p;
   if (slug && !p) return { ok: false, error: "Product not found." };
   if (!p) {
     let base = slugify(e.title) || "book", n = 2;
@@ -100,6 +101,7 @@ export function saveProduct(slug: string | null, e: ProductInput): Result & { sl
   setOrDrop("mrp", e.mrp, e.mrp == null);
   if (e.sortOrder != null && Number.isFinite(e.sortOrder)) p.sort_order = e.sortOrder;
   p.is_published = e.published;
+  stampFirstShown(p, isNew);
   setOrDrop("highlights", e.highlights, !e.highlights.length);
   setOrDrop("inside", e.inside, !e.inside.length);
   setOrDrop("learn", e.learn, !e.learn.length);
@@ -156,11 +158,19 @@ export function saveProduct(slug: string | null, e: ProductInput): Result & { sl
   return { ok: true, slug: id, message: `Saved "${p.title}" — the website is updated.` };
 }
 
+/** Notes when a new book is first shown, for "new this month". `unseen` marks a book made hidden, so that an old one shown again is not called new. */
+function stampFirstShown(p: Record<string, any>, isNew = false) {
+  if (p.is_published === false) { if (isNew) p.unseen = true; return; }
+  if ((isNew || p.unseen) && !p.published_at) p.published_at = Date.now();
+  delete p.unseen;
+}
+
 export function setPublished(slug: string, published: boolean): Result {
   const catalog = readCatalog();
   const p = catalog.products.find((x) => x.slug === slug);
   if (!p) return { ok: false, error: "Book not found." };
   p.is_published = published;
+  stampFirstShown(p);
   writeCatalog(catalog);
   return { ok: true, message: `"${p.title}" is now ${published ? "visible" : "hidden"}.` };
 }
@@ -173,7 +183,7 @@ export function duplicateProduct(slug: string): Result & { slug?: string } {
   let n = 1, copy = `${slug}-copy`;
   while (catalog.products.some((x) => x.slug === copy)) copy = `${slug}-copy-${++n}`;
   const dup = JSON.parse(JSON.stringify(src));
-  Object.assign(dup, { slug: copy, title: `${src.title} (Copy)`, is_published: false, editions: [], bonus: [], sort_order: Math.max(0, ...catalog.products.map((x) => Number(x.sort_order) || 0)) + 10 });
+  Object.assign(dup, { slug: copy, title: `${src.title} (Copy)`, is_published: false, unseen: true, published_at: undefined, editions: [], bonus: [], sort_order: Math.max(0, ...catalog.products.map((x) => Number(x.sort_order) || 0)) + 10 });
   delete dup.bundle_items; delete dup.variant_of; delete dup.past_bonus; delete dup.past_bonus_before;
   catalog.products.push(dup);
   writeCatalog(catalog);

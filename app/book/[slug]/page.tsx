@@ -12,6 +12,9 @@ import { JsonLd } from "@/components/JsonLd";
 import { SITE_URL } from "@/lib/env";
 import { categoryMap, visibleCategories } from "@/lib/categories";
 import { PixelViewContent, AddToCartLink } from "@/components/PixelEvents";
+import { PassPage } from "@/components/PassPage";
+import { passReads, YEAR_SLUG } from "@/lib/pass";
+import { passSettings } from "@/lib/passSettings";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +64,14 @@ export default async function BookPage({ params }: { params: { slug: string } })
   if (!product) notFound();
   if (product.type === "download") redirect(`/wallpaper/${product.slug}`);
   const user = await getUser();
+  if (product.slug === YEAR_SLUG && passSettings().on) return (
+    <>
+      <JsonLd data={productLd(product)} />
+      <PixelViewContent slug={product.slug} name={product.title} price={product.price} />
+      <PassPage user={user} />
+    </>
+  );
+  const viaPass = user && product.type !== "bundle" ? await passReads(user.id, product.slug) : false;
   const plans = getPlans(product);
   // Owning any plan of a pass (6 months or 1 year) counts as owning it.
   const owned = user ? (await Promise.all(plans.map((p) => ownsProduct(user.id, p.slug)))).some(Boolean) : false;
@@ -118,6 +129,11 @@ export default async function BookPage({ params }: { params: { slug: string } })
                   <div className="hidden flex-1 sm:block" />
                   <BuyButton owned={owned} slug={product.slug} title={product.title} price={product.price} openHref={openHref} />
                 </div>
+              )}
+              {viaPass && !owned && (
+                <Link href={`/read/${product.slug}`} className="flex items-center gap-3 rounded-2xl bg-mint/10 p-4 text-[15px] font-semibold text-cream">
+                  <Icon name="book" size={18} className="text-mint" strokeWidth={2} /> <span className="flex-1">This ebook is in your pass. Read it now, or buy it to keep it for good.</span> <Icon name="arrow" size={18} />
+                </Link>
               )}
               <p className="flex items-center gap-2 text-[13px] text-fog">
                 <Icon name="lock" size={16} className="text-mint" strokeWidth={2} /> Secure checkout by Razorpay · UPI, cards, net banking · instant access
