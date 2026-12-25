@@ -255,3 +255,5 @@ dialog img{display:block;width:max(100%,820px);height:auto}
 .gal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:52px 40px;overflow:visible;margin-inline:0;padding:0;margin-top:52px}
 .opts{gap:32px;margin-top:52px}.opt{padding:34px 34px 0}.pic{height:230px}
 }
+.wayes{display:flex;gap:12px;align-items:flex-start;margin:0 0 18px;font-size:15px;line-height:1.45;cursor:pointer}.wayes input{flex:none;width:24px;height:24px;min-height:0;padding:0;margin:0;accent-color:#d63c06}
+html[lang=en] .wayes{display:none}

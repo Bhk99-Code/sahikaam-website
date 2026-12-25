@@ -158,7 +158,7 @@ $('form').addEventListener('input', e => {
 /* one question to whoever does the sums: without a number only the lower end comes back */
 async function ask(mobile, ev){
   if (!LIVE) { full = quoteFor(book, A); return publicView(full, SAVE, !!mobile); }
-  const r = await fetch('/api/ghar/estimate', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({a: A, mobile, lang: L, ev})});
+  const r = await fetch('/api/ghar/estimate', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({a: A, mobile, lang: L, ev, wa: !!mobile && L === 'hi' && !!$('wayes')?.checked})});
   if (!r.ok) throw Error('estimate ' + r.status); return r.json();
 }
 const busy = async (b, f, err) => { b.disabled = true; try { await f(); } catch (e) { console.error(e); fail(err, e.say || T.e_net); } b.disabled = false; };

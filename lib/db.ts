@@ -77,6 +77,9 @@ const MIGRATIONS = [
   "ALTER TABLE orders ADD COLUMN addon_slug VARCHAR(120) NULL",
   // An estimate copied for an order with books points at the estimate it came from.
   "ALTER TABLE house_leads ADD COLUMN parent_id VARCHAR(36) NULL",
+  // WhatsApp follow-up: when the person ticked yes, and to which wording. NULL = never asked or not ticked: never message.
+  "ALTER TABLE house_leads ADD COLUMN wa_yes_at BIGINT NULL",
+  "ALTER TABLE house_leads ADD COLUMN wa_line VARCHAR(10) NULL",
 ];
 
 // SQLite accepts the same statements once the MySQL-only table option is removed.

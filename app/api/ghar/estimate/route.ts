@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   const mobile = normalizePhone(body.mobile);
   if (!mobile) return NextResponse.json({ error: "bad mobile" }, { status: 400 });
   const lead = crypto.randomUUID();
-  await saveLead(lead, mobile, a, Q.low, Q.high, body.lang === "en" ? "en" : "hi", "ghar-kharch");
+  await saveLead(lead, mobile, a, Q.low, Q.high, body.lang === "en" ? "en" : "hi", "ghar-kharch", body.wa === true);
   leadToMeta(req, body.ev, mobile);
   return NextResponse.json({ ...publicView(Q, S, true), lead });
 }

@@ -141,3 +141,6 @@ footer a{display:inline-block;padding:8px 9px}
 .repbar .w{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:6px;padding-bottom:6px}
 .repbar button{min-height:44px;padding:8px 0;font-size:16px}
 #repbody{padding:12px 0 40px;outline:0}
+
+.wayes{display:flex;gap:12px;align-items:flex-start;margin:0 0 18px;font-size:15px;line-height:1.45;cursor:pointer}.wayes input{flex:none;width:24px;height:24px;min-height:0;padding:0;margin:0;accent-color:#d63c06}
+html[lang=en] .wayes{display:none}
