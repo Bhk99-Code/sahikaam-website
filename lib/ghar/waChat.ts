@@ -15,7 +15,7 @@ import { type Answers, cleanAnswers, GHAR_PRICE, GHAR_SLUG, rules, saveLead } fr
 import { payUrl } from "./waFollow";
 import { cleanName, nameOf } from "./waName";
 import { lastSale, lastSaleOf, lookNow, papers, rename, restOf, sendAgain, sendReport, startSale, tellOwner, wakeSales } from "./waSale";
-import { count, floorName, houseLine, money, plot, storeys, tidy, type Work, WORK_SAYS, workOf, WORKS } from "./waWords";
+import { count, floorName, houseLine, money, plot, storeys, tidy, type Work, workOf, WORKS, workSays } from "./waWords";
 
 /**
  * The house budget inside a WhatsApp chat, then the full report with a payment link.
@@ -160,11 +160,11 @@ async function pay(s: State, who: string): Promise<Out[]> {
 async function work(s: State, who: string, w: Work): Promise<Out[]> {
   s.q = undefined; s.work = w;
   const m = await one<{ id: string; lead_id: string }>("SELECT id, lead_id FROM wa_sent WHERE who = ? AND step = 2 ORDER BY sent_at DESC LIMIT 1", [who]);
-  if (!m) { const l = await known(s); if (l) { s.a = l.a; s.lead = l.id; } return s.lead ? [{ text: WORK_SAYS[w] }, ...(await pay(s, who))] : hello(s, who); }
+  if (!m) { const l = await known(s); if (l) { s.a = l.a; s.lead = l.id; } return s.lead ? [{ text: workSays(w, GHAR_PRICE) }, ...(await pay(s, who))] : hello(s, who); }
   s.lead = m.lead_id;
   const l = await one<{ answers: string }>("SELECT answers FROM house_leads WHERE id = ?", [m.lead_id]); if (l) s.a = JSON.parse(l.answers);
   await run("UPDATE house_leads SET work = ? WHERE id = ?", [w, m.lead_id]);
-  return [{ body: WORK_SAYS[w], link: `₹${GHAR_PRICE} में रिपोर्ट`, url: payUrl(m.id), footer: "पेमेंट होते ही रिपोर्ट यहीं मिलेगी" }];
+  return [{ body: workSays(w, GHAR_PRICE), link: `₹${GHAR_PRICE} में रिपोर्ट`, url: payUrl(m.id), footer: "पेमेंट होते ही रिपोर्ट यहीं मिलेगी" }];
 }
 
 /** One message in, our answers out. The state is changed in place. */

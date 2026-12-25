@@ -1,9 +1,14 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { LeadCall } from "@/components/LeadCall";
+import { LeadOffer } from "@/components/LeadOffer";
 import { requireAdmin } from "@/lib/admin";
+import { SITE_URL } from "@/lib/env";
 import { inr as rupees } from "@/lib/format";
 import { marksOf, NO_MARKS } from "@/lib/ghar/calls";
+import { handStates } from "@/lib/ghar/waHand";
+import { greeting } from "@/lib/ghar/waName";
+import { ownOffer } from "@/lib/ghar/waWords";
 import { messageCounts } from "@/lib/ghar/waStats";
 import { leadCounts, listLeads, type LeadFilter } from "@/lib/ghar/leads";
 
@@ -13,7 +18,7 @@ export const metadata: Metadata = { title: "Admin · House calculator", robots: 
 const TABS: [LeadFilter, string][] = [["all", "All"], ["bought", "Bought"], ["not", "Not bought"]];
 const LIMIT = 200;
 const WORK: Record<string, string> = { given: "Contract already given", togive: "Contract still to be given", self: "Building it themselves" };
-const MESSAGES: Record<number, [string, string]> = { 1: ["Budget", "5 minutes after the form"], 3: ["Reminder", "5 hours after they wrote to us"], 2: ["How is the work done?", "the next day"] };
+const MESSAGES: Record<number, [string, string]> = { 1: ["Budget", "5 minutes after the form, or by your press"], 3: ["Reminder", "5 hours after they wrote to us"], 2: ["How is the work done?", "the next day"] };
 const when = (t: number) => new Date(t).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const lakh = (v: number) => (v / 1e5).toFixed(1).replace(/\.0$/, "");
 
@@ -22,7 +27,8 @@ export default async function HouseLeadsPage({ searchParams }: { searchParams: {
   await requireAdmin();
   const show: LeadFilter = searchParams.show === "bought" || searchParams.show === "not" ? searchParams.show : "all";
   const [c, leads, sent] = await Promise.all([leadCounts(), listLeads(show, LIMIT), messageCounts()]);
-  const marks = await marksOf(leads.map((l) => l.mobile));
+  const marks = await marksOf(leads.map((l) => l.mobile)), hands = await handStates(leads.map((l) => l.mobile));
+  const ownUrl = (l: { mobile: string; name: string | null }) => /^\+91[6-9]\d{9}$/.test(l.mobile) && !hands.get(l.mobile)?.ownShut ? `https://wa.me/${l.mobile.slice(1)}?text=${encodeURIComponent(ownOffer(greeting(l.name), `${SITE_URL}/ghar-kharch`))}` : null;
   const cards: [string, number, number][] = [["Today", c.filledToday, c.boughtToday], ["Last 7 days", c.filled7, c.bought7], ["All time", c.filledAll, c.boughtAll]];
   return (
     <div>
@@ -78,6 +84,7 @@ export default async function HouseLeadsPage({ searchParams }: { searchParams: {
                 : <span className="shrink-0 rounded-full bg-ink/[0.06] px-2.5 py-1 text-[12px] font-semibold text-fog">Not bought</span>}
             </div>
             <LeadCall mobile={l.mobile} name={l.name} marks={marks.get(l.mobile) ?? NO_MARKS} />
+            {hands.get(l.mobile) && <LeadOffer lead={l.id} mobile={l.mobile} name={l.name} hand={hands.get(l.mobile)!} ownUrl={ownUrl(l)} english={l.english} />}
             <p className="text-[14px] text-cream-2">{[l.city, l.plot, l.floors, l.beds].filter(Boolean).join(" · ")}</p>
             {marks.get(l.mobile)?.work && <p className="mt-1 text-[14px] font-semibold text-cream">{WORK[marks.get(l.mobile)!.work!] ?? ""}</p>}
             <p className="mt-1 text-[15px] font-semibold text-cream">{l.total ? <>{l.short ? "Materials in the short report" : "Total in the report"}: {l.total}{l.area && <span className="font-normal text-fog"> · {l.area}</span>}</> : <>₹{lakh(l.low)} to {lakh(l.high)} lakh</>}</p>

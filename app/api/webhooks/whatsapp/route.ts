@@ -3,7 +3,7 @@ import { normalizePhone } from "@/lib/auth";
 import { gharReady } from "@/lib/ghar/server";
 import { asked, chat, type In } from "@/lib/ghar/waChat";
 import { noteReply, sentNews, startClock } from "@/lib/ghar/waFollow";
-import { allowed, chatOn, firstTime, forgetSeen, forward, inTurn, isStop, signedByMeta, stopFor, verifyWord, waReady, waSend } from "@/lib/whatsapp";
+import { chatOn, firstTime, forgetSeen, forward, inTurn, isStop, reachable, signedByMeta, stopFor, verifyWord, waReady, waSend } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +27,7 @@ const person = (m: any, contact: any) => {
 };
 async function message(m: any, contact: any, ours: string) {
   const { mobile, who } = person(m, contact);
-  if (!who || !m.id || m.type === "reaction" || m.type === "system" || m.type === "unsupported" || !allowed(who)) return;
+  if (!who || !m.id || m.type === "reaction" || m.type === "system" || m.type === "unsupported" || !(await reachable(who))) return;
   if (!(await firstTime(m.id))) return;
   const i = read(m, String(contact?.profile?.name ?? "").slice(0, 60));
   try {

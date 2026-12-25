@@ -120,6 +120,11 @@ const MIGRATIONS = [
   "CREATE INDEX wa_sent_mobile ON wa_sent (mobile, sent_at)",
   // When a paid report went out in the template sk_report_ready. The four papers follow when its button is pressed.
   "ALTER TABLE wa_sales ADD COLUMN ready_at BIGINT NULL",
+  // The offer the owner sends by hand from the admin list, and what was said on the phone about WhatsApp (lib/ghar/waHand.ts).
+  "ALTER TABLE wa_sent ADD COLUMN by_hand INT NULL",
+  "ALTER TABLE lead_calls ADD COLUMN yes_at BIGINT NULL",
+  "ALTER TABLE lead_calls ADD COLUMN no_at BIGINT NULL",
+  "ALTER TABLE lead_calls ADD COLUMN own_at BIGINT NULL",
 ];
 
 // SQLite accepts the same statements once the MySQL-only table option is removed.

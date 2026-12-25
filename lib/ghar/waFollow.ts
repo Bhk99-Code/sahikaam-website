@@ -7,11 +7,11 @@ import { confirmGharOrder } from "./confirm";
 import { GHAR_PRICE, GHAR_SLUG } from "./server";
 import { greeting, nameOf } from "./waName";
 import { lookAtSales, tellOwner } from "./waSale";
-import { homeLine, money, plotLine, WORKS } from "./waWords";
+import { homeLine, money, OFFER_PRICE, OFFER_TEMPLATE, plotLine, WORKS } from "./waWords";
 
 /**
  * For people who gave their number under the WhatsApp line on the form and left without buying (templates, approved by Meta):
- *   1. sk_budget_pay, 5 minutes later: their budget and a button that opens the payment for their own report
+ *   1. 5 minutes later: their budget and a button that opens the payment for their own report. Which template goes is decided by the price charged at that moment (FIRST)
  *   2. sk_work_ask, the next day, in the daytime: how is the work being done? Each of the three answers brings its own word (waChat.ts)
  * For anybody who has written to us, has a budget and has not bought (an ordinary message, inside WhatsApp's 24 hours):
  *   3. once, about 5 hours after their last word, in the daytime
@@ -63,6 +63,7 @@ export async function catchUp(): Promise<number> {
     WHERE l.wa_line IS NOT NULL AND l.lang = 'hi' AND l.parent_id IS NULL AND (l.source IS NULL OR l.source NOT IN ('again', 'whatsapp')) AND l.created_at > ? AND l.created_at < ?
       AND (c.mobile IS NULL OR c.ended = 'test')
       AND NOT EXISTS (SELECT 1 FROM wa_stops s WHERE s.who = l.mobile) AND NOT EXISTS (SELECT 1 FROM wa_chats t WHERE t.who = l.mobile) AND NOT EXISTS (SELECT 1 FROM wa_sent w WHERE w.mobile = l.mobile)
+      AND NOT EXISTS (SELECT 1 FROM lead_calls h WHERE h.mobile = l.mobile AND h.own_at IS NOT NULL)
       AND NOT EXISTS (SELECT 1 FROM house_leads k JOIN orders o ON o.id = k.order_id WHERE k.mobile = l.mobile AND o.status = 'paid' AND o.product_slug = '${GHAR_SLUG}')
     GROUP BY l.mobile ORDER BY MAX(l.created_at) DESC`, [now - OLD, now - MIN]);
   const owners = ADMIN_EMAILS.length ? await all<{ phone: string | null; whatsapp: string | null }>(`SELECT phone, whatsapp FROM users WHERE LOWER(email) IN (${ADMIN_EMAILS.map(() => "?").join(", ")})`, ADMIN_EMAILS) : [];
@@ -89,6 +90,12 @@ async function catchUpOnce() {
   await catchUp(); g.__waCaught = true;
 }
 
+/**
+ * The first message names a price, so it belongs to that price: sk_offer_199 ("was ₹499, now ₹199") can only go while the site really charges ₹199, and
+ * sk_budget_pay only while it charges ₹499. For a price without its own template nothing goes out, and the people wait.
+ */
+const FIRST: Record<number, string> = { 499: "sk_budget_pay", [OFFER_PRICE]: OFFER_TEMPLATE };
+
 export const payUrl = (id: string) => `${SITE_URL}/ghar-pay/${id}`;
 /** Sends one follow-up message and keeps it in wa_sent, first, so that Meta's notices about it find it. */
 async function sendKept(who: string, mobile: string, leadId: string, step: number, say: (id: string) => Out) {
@@ -112,7 +119,7 @@ export async function noteReply(who: string, wamid: unknown, stop: boolean) {
 }
 
 /** Bought on the page or in a chat, with any house. An open payment link is asked from Razorpay first. */
-async function bought(mobile: string) {
+export async function bought(mobile: string) {
   for (const s of await all<{ order_id: string }>("SELECT s.order_id FROM wa_sales s JOIN house_leads l ON l.order_id = s.order_id JOIN orders o ON o.id = s.order_id WHERE l.mobile = ? AND o.status <> 'paid' AND s.created_at > ?", [mobile, Date.now() - 3 * DAY])) await confirmGharOrder(s.order_id);
   return Boolean(await one("SELECT o.id FROM house_leads l JOIN orders o ON o.id = l.order_id WHERE l.mobile = ? AND o.product_slug = ? AND o.status = 'paid'", [mobile, GHAR_SLUG]));
 }
@@ -136,8 +143,11 @@ export async function sendDue() {
     const lead = await one<{ answers: string; low: number; high: number; wa_line: string | null }>("SELECT answers, low, high, wa_line FROM house_leads WHERE id = ?", [r.lead_id]);
     if (!lead?.wa_line) { await end("no line"); continue; }
     if (!allowed(r.mobile)) { await end("test"); continue; } // WHATSAPP_ONLY is set
+    if (!step && !FIRST[GHAR_PRICE]) { await run("UPDATE wa_chain SET next_at = ? WHERE mobile = ? AND step = 0", [now + HOUR, r.mobile]); console.error(`wa follow-up: no first message for the price ${GHAR_PRICE}`); continue; }
     if (await stopped(r.mobile)) { await end("stop"); continue; }
     if (await bought(r.mobile)) { await end("bought"); continue; }
+    // The owner has sent it by hand from the admin list, or opened it in the own WhatsApp (waHand.ts): nothing goes by itself after that.
+    if (!step && ((await one("SELECT mobile FROM lead_calls WHERE mobile = ? AND own_at IS NOT NULL", [r.mobile])) || (await one("SELECT id FROM wa_sent WHERE mobile = ? AND step = 1 AND by_hand = 1 AND failed_at IS NULL AND sent_at > ?", [r.mobile, now - 90 * DAY])))) { await end("by hand"); continue; }
     // Switched off or broken for a while: a message that comes hours late only surprises people.
     if (now - Number(r.next_at) > (step ? DAY : 3 * HOUR)) { await end("late"); continue; }
     // A held-back one waits for the day as well. Whoever filled the form just now gets the first message at any hour.
@@ -148,7 +158,7 @@ export async function sendDue() {
       if (later) { if (later > Number(r.created_at) + 7 * DAY) await end("late"); else await run("UPDATE wa_chain SET next_at = ? WHERE mobile = ? AND step = ?", [later, r.mobile, step]); continue; }
     }
     const a = JSON.parse(lead.answers), hello = greeting(await nameOf(r.mobile));
-    const say = (id: string): Out => step ? { template: "sk_work_ask", vars: [hello, plotLine(a)], replies: WORKS.map(([w]) => `work:${w}`) } : { template: "sk_budget_pay", vars: [hello, homeLine(a), money(Number(lead.low), Number(lead.high))], end: id, replies: ["talk", "stop"] };
+    const say = (id: string): Out => step ? { template: "sk_work_ask", vars: [hello, plotLine(a)], replies: WORKS.map(([w]) => `work:${w}`) } : { template: FIRST[GHAR_PRICE], vars: [hello, homeLine(a), money(Number(lead.low), Number(lead.high))], end: id, replies: ["talk", "stop"] };
     // Claimed before it is sent, so nothing can go twice.
     const next = step ? null : daytime(now + lastWait());
     if (!(await run("UPDATE wa_chain SET step = ?, next_at = ?, ended = ? WHERE mobile = ? AND step = ? AND ended IS NULL", [step + 1, next, next ? null : "done", r.mobile, step])).changes) continue;

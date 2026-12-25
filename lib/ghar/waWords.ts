@@ -39,14 +39,20 @@ type House = { w: number; l: number; floors: number; beds: number };
 export const homeLine = (a: House) => [`${a.w}×${a.l}`, a.floors > 0 && (a.floors > 1 ? `G+${a.floors - 1}` : "ग्राउंड फ़्लोर"), `${a.beds}BHK`].filter(Boolean).join(", ");
 export const plotLine = (a: House) => `${a.w}×${a.l}`;
 
+/** The offer is true only while the site charges this price. The template with the same words: sk_offer_199. */
+export const OFFER_PRICE = 199, OFFER_TEMPLATE = "sk_offer_199";
+/** The offer for the owner's own WhatsApp, already written. */
+export const ownOffer = (hello: string, page: string) => `नमस्ते ${hello}, SahiKaam से।\n\nआपके लिए ऑफ़र: आपके घर की पूरी डिटेल रिपोर्ट, जो ₹499 की थी, अब ₹${OFFER_PRICE} में।\n\nइसमें मिलेगा:\n• सीमेंट, सरिया, ईंट, रेत, गिट्टी: कितना और कितने का\n• बिजली, प्लंबिंग, टाइल, पेंट, दरवाज़े, खिड़की\n• मज़दूरी और सामान का अलग-अलग खर्च\n• लेबर एग्रीमेंट और चेकलिस्ट समेत 4 कागज़\n\nरिपोर्ट लीजिए: ${page}\n\nमैसेज नहीं चाहिए तो STOP लिख दीजिए।`;
+
 /** How the work is done: the three buttons of the next day's question, in their order. */
 export type Work = "given" | "togive" | "self";
 export const WORKS: [Work, string][] = [["given", "ठेका दे दिया"], ["togive", "ठेका देना है"], ["self", "खुद करवा रहे हैं"]];
 /** What each answer brings. The report leaves out a contractor's own profit; report.js says so on its first page. */
-export const WORK_SAYS: Record<Work, string> = {
-  given: `कहीं ठेकेदार ने आपसे ज़्यादा चार्ज तो नहीं किया?\n\n₹${GHAR_PRICE} की रिपोर्ट में आपके घर के सामान और मज़दूरी का खर्च अलग-अलग लिखा है। उसे ठेकेदार के रेट से मिलाकर देख लीजिए। ठेकेदार का मुनाफ़ा इसमें नहीं जुड़ा है।`,
-  togive: `जिसे आप काम देने वाले हैं, कहीं वह आपसे ज़्यादा तो नहीं माँग रहा? रेट तय करने से पहले एक बार जाँच लीजिए।\n\n₹${GHAR_PRICE} छोटी रकम है, घर में फ़र्क लाखों का हो सकता है। रिपोर्ट में सामान और मज़दूरी का खर्च अलग-अलग है, ठेकेदार का मुनाफ़ा इसमें नहीं जुड़ा है।`,
-  self: `क्या आपने पूरा बजट बना लिया है? कहीं पैसे कम पड़ने से घर आधे में न रुक जाए, इसलिए पहले पूरा खर्च जान लीजिए।\n\n₹${GHAR_PRICE} की रिपोर्ट में हर सामान की गिनती और खर्च है।`,
+export const workSays = (w: Work, price: number) => WORK_SAYS[w].replace("₹#", `₹${price}`);
+const WORK_SAYS: Record<Work, string> = {
+  given: "कहीं ठेकेदार ने आपसे ज़्यादा चार्ज तो नहीं किया?\n\n₹# की रिपोर्ट में आपके घर के सामान और मज़दूरी का खर्च अलग-अलग लिखा है। उसे ठेकेदार के रेट से मिलाकर देख लीजिए। ठेकेदार का मुनाफ़ा इसमें नहीं जुड़ा है।",
+  togive: "जिसे आप काम देने वाले हैं, कहीं वह आपसे ज़्यादा तो नहीं माँग रहा? रेट तय करने से पहले एक बार जाँच लीजिए।\n\n₹# छोटी रकम है, घर में फ़र्क लाखों का हो सकता है। रिपोर्ट में सामान और मज़दूरी का खर्च अलग-अलग है, ठेकेदार का मुनाफ़ा इसमें नहीं जुड़ा है।",
+  self: "क्या आपने पूरा बजट बना लिया है? कहीं पैसे कम पड़ने से घर आधे में न रुक जाए, इसलिए पहले पूरा खर्च जान लीजिए।\n\n₹# की रिपोर्ट में हर सामान की गिनती और खर्च है।",
 };
 /** The same three answers typed. Null when it is not clear: then a person answers. */
 export function workOf(s: string): Work | null {

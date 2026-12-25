@@ -15,7 +15,7 @@ import { docPath, GHAR_DOCS, GHAR_PRICE, GHAR_SLUG, reportPage, toPdf, withName,
  * The full report sold and delivered inside a WhatsApp chat. Nothing is asked before the payment, not even a name.
  * A report bought on the site comes here too (waPaid.ts), so that it also arrives on WhatsApp.
  * Outside 24 hours after the customer's last word WhatsApp lets us send only approved templates. Who pays then gets the report in the
- * template sk_report_ready, and the four papers when they press its button. Should that not work, the report is on the page after
+ * template sk_report_ready (it names ₹499; for any other sum sk_report_paid, which names none), and the four papers when they press its button. Should that not work, the report is on the page after
  * payment, and comes into the chat as soon as they write a word there.
  * Whether it is paid is always asked from Razorpay; a notice, a returned page or a message is only a reason to ask now.
  */
@@ -45,7 +45,7 @@ export async function startSale(who: string, mobile: string, leadId: string, nam
   const last = await one<Sale & { lead_row: string; amount: number }>("SELECT s.*, l.id AS lead_row, o.amount FROM wa_sales s JOIN house_leads l ON l.order_id = s.order_id JOIN orders o ON o.id = s.order_id WHERE l.id = ? OR l.parent_id = ? ORDER BY s.created_at DESC LIMIT 1", [lead.id, lead.id]);
   if (last) {
     if (await confirmGharOrder(last.order_id)) return { paid: last.order_id };
-    if (Number(last.expires_at) - now > 60 * MIN && Number(last.amount) === GHAR_PRICE) {
+    if (Number(last.expires_at) - now > 60 * MIN && Number(last.amount) === GHAR_PRICE) { // never a link with an older price
       if (name) await run("UPDATE house_leads SET name = ?, report_html = ? WHERE id = ?", [name, html, last.lead_row]);
       return { url: last.url };
     }
@@ -89,7 +89,7 @@ const saved = (orderId: string) => one<{ name: string | null; report_html: strin
 
 /** Everything a buyer gets, one message each. Item n is made only when it is its turn. */
 async function item(orderId: string, n: number): Promise<Out | null | "wait"> {
-  if (n === 0) return { text: `₹${Number((await one<{ amount: number }>("SELECT amount FROM orders WHERE id = ?", [orderId]))?.amount ?? GHAR_PRICE)} मिल गए, धन्यवाद। आपके घर की पूरी रिपोर्ट भेज रहे हैं।` };
+  if (n === 0) return { text: `₹${Number((await one<{ amount: number }>("SELECT amount FROM orders WHERE id = ?", [orderId]))?.amount ?? GHAR_PRICE).toLocaleString("en-IN")} मिल गए, धन्यवाद। आपके घर की पूरी रिपोर्ट भेज रहे हैं।` };
   if (n === 1) {
     const kept = (await saved(orderId))?.report_html;
     if (!kept) return "wait";
@@ -135,13 +135,14 @@ export const readyOn = async (who: string) => followOn() && Date.now() >= G.badU
 /** The paid report inside the approved template, for somebody we may not write to freely. "no" = it cannot go this way. */
 async function sendReady(s: Sale): Promise<"sent" | "later" | "no"> {
   if (!(await readyOn(s.who))) return "no";
-  const l = await one<{ id: string; mobile: string; lang: string; report_html: string | null; addon_slug: string | null }>("SELECT l.id, l.mobile, l.lang, l.report_html, o.addon_slug FROM house_leads l JOIN orders o ON o.id = l.order_id WHERE o.id = ?", [s.order_id]);
+  const l = await one<{ id: string; mobile: string; lang: string; report_html: string | null; addon_slug: string | null; amount: number }>("SELECT l.id, l.mobile, l.lang, l.report_html, o.addon_slug, o.amount FROM house_leads l JOIN orders o ON o.id = l.order_id WHERE o.id = ?", [s.order_id]);
   if (!l?.report_html || l.lang !== "hi" || l.addon_slug) return "no";
   const name = "SahiKaam-ghar-kharch-report.pdf", pdf = await toPdf(withPicture(l.report_html)), file = pdf && (await waUpload(pdf, name));
   if (!file) return "later";
   const id = crypto.randomBytes(12).toString("base64url");
   await run("INSERT INTO wa_sent (id, who, mobile, lead_id, step, sent_at) VALUES (?, ?, ?, ?, 4, ?)", [id, s.who, l.mobile, l.id, Date.now()]);
-  const res = await waSend(s.who, { template: "sk_report_ready", vars: [], file: { id: file, name }, replies: [`papers:${s.order_id}`] }, id);
+  const template = Number(l.amount) === 499 ? "sk_report_ready" : "sk_report_paid";
+  const res = await waSend(s.who, { template, vars: [], file: { id: file, name }, replies: [`papers:${s.order_id}`] }, id);
   if (res.ok || res.code === "timeout") { // no answer: it may have gone, and is looked at again below
     if (res.id) await run("UPDATE wa_sent SET wamid = ? WHERE id = ?", [res.id, id]);
     await run("UPDATE wa_sales SET ready_at = ?, done = 2, tries = 0, next_at = ? WHERE order_id = ?", [Date.now(), Date.now() + READY_MS, s.order_id]);
@@ -151,7 +152,7 @@ async function sendReady(s: Sale): Promise<"sent" | "later" | "no"> {
   if (PASSING.has(res.code ?? "") || /^5\d\d$/.test(res.code ?? "")) return "later";
   if (!["off", "131026", "131049", "131050"].includes(res.code ?? "")) { // not about this one person: the template, the token or the payment method
     G.badUntil = Date.now() + 30 * MIN;
-    if (Date.now() - G.told > 6 * 60 * MIN) { G.told = Date.now(); await tellOwner("WhatsApp: paid reports do not go out by themselves", `Meta refused the message with the report, error ${res.code}. Look at the template sk_report_ready in WhatsApp Manager, the token and the payment method. Buyers still get the report on the page after payment.`); }
+    if (Date.now() - G.told > 6 * 60 * MIN) { G.told = Date.now(); await tellOwner("WhatsApp: paid reports do not go out by themselves", `Meta refused the message with the report, error ${res.code}. Look at the template ${template} in WhatsApp Manager, the token and the payment method. Buyers still get the report on the page after payment.`); }
   }
   return "no";
 }

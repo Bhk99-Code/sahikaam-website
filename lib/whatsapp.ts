@@ -20,6 +20,9 @@ export const followOn = () => waReady() && env("WHATSAPP_FOLLOWUP") === "1";
 export const testing = () => Boolean(env("WHATSAPP_ONLY"));
 export const allowed = (who: string) => { const l = env("WHATSAPP_ONLY"); return !l || l.split(",").map((s) => s.trim()).includes(who); };
 
+/** While testing also whoever the owner wrote to by hand (lib/ghar/waHand.ts): they must be able to answer, to stop, and to get what they paid for. Nothing goes to them by itself. */
+export const reachable = async (who: string) => allowed(who) || Boolean(await one("SELECT id FROM wa_sent WHERE who = ? AND by_hand = 1 AND failed_at IS NULL LIMIT 1", [who]));
+
 /** Meta asks for this word once, when the address is registered. Made from APP_SECRET, so nobody has to keep it. */
 export const verifyWord = () => crypto.createHmac("sha256", env("APP_SECRET") || "local").update("whatsapp-verify").digest("hex").slice(0, 32);
 
@@ -59,7 +62,7 @@ export function toMeta(o: Out): Record<string, unknown> {
 
 /** who = "+91…" or, for someone who hides the number, WhatsApp's own id for them ("IN.123…"). A timeout is not tried again: it may have gone. mark = comes back with Meta's notices about this message. */
 export async function waSend(who: string, o: Out, mark?: string): Promise<{ ok: boolean; code?: string; id?: string }> {
-  if (!waReady() || !allowed(who)) return { ok: false, code: "off" };
+  if (!waReady() || !(await reachable(who))) return { ok: false, code: "off" };
   const body = JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", ...(who.startsWith("+") ? { to: who } : { recipient: who }), ...(mark ? { biz_opaque_callback_data: mark } : {}), ...toMeta(o) });
   let code = "";
   for (const ms of [0, 2_000, 8_000]) {
@@ -87,6 +90,23 @@ export async function waUpload(pdf: ArrayBuffer | Buffer, name: string): Promise
     console.error(`whatsapp upload: http ${res.status}`);
   } catch { console.error("whatsapp upload: no answer"); }
   return null;
+}
+
+/** What Meta says about a template of ours: APPROVED, PENDING, REJECTED, PAUSED ... "" = no answer. Asked again after a minute, an approved one after ten. */
+const states: Map<string, { s: string; until: number }> = ((globalThis as any).__waStates ??= new Map());
+export async function templateState(name: string): Promise<string> {
+  const had = states.get(name);
+  if (had && had.until > Date.now()) return had.s;
+  if (!waReady()) return "";
+  let s = "";
+  try {
+    // The number of the WhatsApp account is no secret; it stands in the address bar of WhatsApp Manager.
+    const res = await fetch(`${API}/${env("WHATSAPP_ACCOUNT_ID") || "2232781567355399"}/message_templates?name=${name}&fields=name,status,language`, { headers: { Authorization: `Bearer ${env("WHATSAPP_TOKEN")}` }, cache: "no-store", signal: AbortSignal.timeout(6_000) });
+    if (res.ok) s = String(((await res.json()).data ?? []).find((t: any) => t.name === name && t.language === "hi")?.status ?? "PENDING");
+    else console.error(`whatsapp template: http ${res.status}`);
+  } catch { console.error("whatsapp template: no answer"); }
+  states.set(name, { s, until: Date.now() + (s === "APPROVED" ? 600_000 : 60_000) });
+  return s;
 }
 
 /** Our own number as digits, for wa.me links. Asked from Meta once. */
