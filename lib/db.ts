@@ -66,6 +66,11 @@ const MYSQL_SCHEMA = [
     order_id VARCHAR(36) PRIMARY KEY, who VARCHAR(150) NOT NULL, url VARCHAR(191) NOT NULL, expires_at BIGINT NOT NULL, created_at BIGINT NOT NULL,
     next_at BIGINT, done INT NOT NULL DEFAULT 0, tries INT NOT NULL DEFAULT 0, sent_at BIGINT
   ) CHARACTER SET utf8mb4`,
+  // Opened pages, and where the person behind an estimate or an order came from (ref = its id). For the owner's dashboard, see lib/dash.ts.
+  `CREATE TABLE IF NOT EXISTS visits (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT, sid VARCHAR(22) NOT NULL, path VARCHAR(191) NOT NULL, utm TEXT, ref VARCHAR(191), device VARCHAR(10), created_at BIGINT NOT NULL, KEY visits_sid (sid), KEY visits_at (created_at)
+  ) CHARACTER SET utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS sources (ref VARCHAR(36) PRIMARY KEY, utm TEXT NOT NULL, created_at BIGINT NOT NULL) CHARACTER SET utf8mb4`,
   // The owner's calls to a number from the admin lists. pending_at = Call was pressed and "did you talk?" is not answered yet. result = "talked" or "again".
   `CREATE TABLE IF NOT EXISTS lead_calls (
     mobile VARCHAR(20) PRIMARY KEY, pending_at BIGINT, result VARCHAR(10), result_at BIGINT
@@ -103,7 +108,7 @@ const MIGRATIONS = [
 ];
 
 // SQLite accepts the same statements once the MySQL-only table option is removed.
-const SQLITE_SCHEMA = MYSQL_SCHEMA.map((s) => s.replace(/\s*CHARACTER SET utf8mb4$/, ""));
+const SQLITE_SCHEMA = MYSQL_SCHEMA.map((s) => s.replace(/\s*CHARACTER SET utf8mb4$/, "").replace("BIGINT PRIMARY KEY AUTO_INCREMENT", "INTEGER PRIMARY KEY AUTOINCREMENT").replace(/, KEY \w+ \(\w+\)/g, ""));
 
 async function mysqlDriver(url: string): Promise<Driver> {
   const mysql = await import("mysql2/promise");

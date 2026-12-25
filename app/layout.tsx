@@ -96,6 +96,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
           })(window, document, "clarity", "script", "zi0ncmvveb");
         `}</Script>
+        {!isAdmin && <Script src="/visit.js" strategy="afterInteractive" />}
         {!landing && <OfferBar />}
         <Header signedIn={Boolean(user)} isAdmin={isAdmin} compact={landing} />
         <main className="min-h-[60vh]">{children}</main>

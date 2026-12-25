@@ -40,6 +40,7 @@ export default function Privacy() {
       <h2>Cookies and tracking</h2>
       <ul>
         <li><b>Sign-in cookie:</b> keeps you signed in.</li>
+        <li><b>Our own visit counter:</b> a cookie with a random number, kept for 30 days, lets us count visitors and see which ad or website they came from. We keep the page opened, that source and whether it was a phone or a computer, on our own servers only (90 days on the website, longer in our own sales dashboard). We do not keep your IP address with it. If you ask for an estimate or buy, the source is noted with it.</li>
         <li><b>Meta Pixel:</b> tells Meta which pages you open and when you ask for a house estimate, start a payment or buy. Meta uses its own cookies for this and may link it to your Facebook or Instagram account. We use it to measure our ads and to choose who sees them.</li>
         {server && <li><b>From our server to Meta:</b> when you ask for a house estimate with your mobile number, or buy, our server also tells Meta, so that it is counted even if the Pixel is blocked. It sends your mobile number or email only in scrambled (hashed) form, which Meta can match with a number or email it already has. It also sends your IP address, your browser type, Meta’s cookie numbers if there are any, the page address, and for an order what you bought and the amount. For an order that is not paid, we delete the browser details kept for this after 7 days.</li>}
         <li><b>Microsoft Clarity:</b> records clicks, taps and scrolling on our pages, so that we can see where people get stuck.</li>

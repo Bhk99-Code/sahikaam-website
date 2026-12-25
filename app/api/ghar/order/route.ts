@@ -6,6 +6,7 @@ import { isRazorpayConfigured } from "@/lib/env";
 import { downloadToken, validDownloadToken } from "@/lib/downloadToken";
 import { hit } from "@/lib/rateLimit";
 import { confirmGharOrder } from "@/lib/ghar/confirm";
+import { rememberSource } from "@/lib/dash";
 import { rememberBrowser } from "@/lib/meta";
 import { createRazorpayOrder } from "@/lib/razorpay";
 import { GHAR_PRICE, GHAR_SLUG, gharReady, reportPage } from "@/lib/ghar/server";
@@ -51,5 +52,6 @@ export async function POST(req: Request) {
   await run("INSERT INTO orders (id, user_id, product_slug, amount, coupon_code, razorpay_order_id, status, created_at) VALUES (?, ?, ?, ?, NULL, ?, 'created', ?)", [orderId, user.id, GHAR_SLUG, GHAR_PRICE, rzp.id, now]);
   await run("UPDATE house_leads SET name = ?, order_id = ?, report_html = ? WHERE id = ?", [name, orderId, html, leadId]);
   await rememberBrowser(req, orderId);
+  await rememberSource(req, orderId);
   return reply(rzp.id, orderId);
 }

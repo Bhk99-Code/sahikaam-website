@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { normalizePhone } from "@/lib/auth";
 import { hit } from "@/lib/rateLimit";
 import { cleanAnswers, docPath, GHAR_DOCS, gharReady, rules, saveLead, savings, waLine } from "@/lib/ghar/server";
+import { rememberSource } from "@/lib/dash";
 import { leadToMeta } from "@/lib/meta";
 import { startChain, startClock } from "@/lib/ghar/waFollow";
 import { formData, publicView, quoteFor } from "@/lib/ghar/quote.js";
@@ -33,6 +34,7 @@ export async function POST(req: Request) {
   const lead = crypto.randomUUID();
   const lang = body.lang === "en" ? "en" : "hi", line = waLine(body.wa);
   await saveLead(lead, mobile, a, Q.low, Q.high, lang, "ghar-kharch", line);
+  await rememberSource(req, lead);
   startChain(mobile, lead, line, lang);
   leadToMeta(req, body.ev, mobile);
   return NextResponse.json({ ...publicView(Q, S, true), lead });
