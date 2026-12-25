@@ -2,7 +2,7 @@
 /* today's prices: the server writes them into the page (lib/ghar/server.ts). The figures here only stand in for a page kept open or cached from before. */
 const PRICE = globalThis.GHAR_PRICE || {full: 199, short: 99};
 const EN = {
-try:'Sample page. Your number goes nowhere and no money is taken.',h1:'What will your house cost to build?',sub:'Answer 10 easy questions and see a rough cost, free.',
+try:'Sample page. Your number goes nowhere and no money is taken.',h1:'What will your house cost to build?',sub:'Answer 10 easy questions and see your home\'s cost, free.',
 q_city:'Which city will you build in?',loc:'Use my location',q_plot:'How big is the plot?',wid:'Width',len:'Length',ft:'ft',q_floors:'How many floors?',
 n_floors:'G means ground floor only. G+1 means one more floor above it.',q_more:'What else do you want?',n_more:'Only what you pick is added. If you need none of these, just go on. One AC is counted for every bedroom and the hall, and one geyser for every bathroom.',q_beds:'How many bedrooms?',n_beds:'One bathroom is added for every bedroom.',q_cars:'Parking for how many cars?',q_balc:'How many balconies?',n_balc:'Balconies are not counted in a single-floor house.',
 q_extra:'How many bathrooms besides the bedroom ones?',q_size:'How big should the rooms be?',q_wall:'Boundary wall on how many sides?',back:'Back',
