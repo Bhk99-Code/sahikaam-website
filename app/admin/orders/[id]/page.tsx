@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { CallButton } from "@/components/CallButton";
 import { getOrder, orderTitle, productTitle, requireAdmin } from "@/lib/admin";
 import { findProduct } from "@/lib/data";
 import { reportOf } from "@/lib/ghar/leads";
@@ -45,7 +46,7 @@ export default async function AdminOrderPage({ params, searchParams }: { params:
           <div className="mt-2 divide-y divide-ink/[0.07]">
             <Row k="Name">{o.name || "—"}</Row>
             <Row k="Email">{o.email ?? "—"}</Row>
-            <Row k="Mobile">{o.phone ?? "—"}</Row>
+            <Row k="Mobile"><span className="flex flex-wrap items-center justify-end gap-3">{o.phone ?? "—"}<CallButton mobile={o.phone} name={o.name} /></span></Row>
           </div>
           <Link href={`/admin/users?q=${encodeURIComponent(o.email ?? o.phone ?? "")}`} className="mt-3 inline-block text-[13px] font-semibold text-saffron-400">Open customer account →</Link>
         </section>

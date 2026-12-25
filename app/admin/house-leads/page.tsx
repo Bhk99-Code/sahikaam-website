@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { CallButton } from "@/components/CallButton";
 import { requireAdmin } from "@/lib/admin";
 import { inr as rupees } from "@/lib/format";
 import { leadCounts, listLeads, type LeadFilter } from "@/lib/ghar/leads";
@@ -51,7 +52,10 @@ export default async function HouseLeadsPage({ searchParams }: { searchParams: {
                 ? <span className="shrink-0 rounded-full bg-mint/10 px-2.5 py-1 text-[12px] font-bold text-cream">Bought {rupees(l.paid)}</span>
                 : <span className="shrink-0 rounded-full bg-ink/[0.06] px-2.5 py-1 text-[12px] font-semibold text-fog">Not bought</span>}
             </div>
-            <a href={`tel:+91${l.mobile.replace(/\D/g, "").slice(-10)}`} className="inline-flex min-h-[44px] items-center text-[17px] font-semibold text-saffron-500">{l.mobile}</a>
+            <div className="my-2 flex items-center justify-between gap-3">
+              <p className="min-w-0 break-words text-[17px] font-semibold text-cream">{l.mobile}</p>
+              <CallButton mobile={l.mobile} name={l.name} />
+            </div>
             <p className="text-[14px] text-cream-2">{[l.city, l.plot, l.floors, l.beds].filter(Boolean).join(" · ")}</p>
             <p className="mt-1 text-[15px] font-semibold text-cream">{l.total ? <>Total in the report: {l.total}{l.area && <span className="font-normal text-fog"> · {l.area}</span>}</> : <>₹{lakh(l.low)} to {lakh(l.high)} lakh</>}</p>
             <p className="mt-1 text-[13px] text-fog">
