@@ -50,9 +50,9 @@
       </form>
 
       <form id="gate" novalidate hidden>
-        <p class="lab" data-t="ready">आपके घर का अंदाज़ा तैयार है</p>
+        <p class="lab" data-t="ready">आपके घर का बजट तैयार है</p>
         <p class="big" id="half"></p>
-        <div class="f" style="margin-top:16px"><label for="mob" data-t="q_mob">पूरा अंदाज़ा देखने के लिए मोबाइल नंबर लिखिए</label>
+        <div class="f" style="margin-top:16px"><label for="mob" data-t="q_mob">अपना बजट देखने के लिए मोबाइल नंबर लिखिए</label>
           <input id="mob" name="tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" data-clarity-mask="true"><p class="waline" id="waline" data-t="q_wa">नंबर डालकर आगे बढ़ने पर SahiKaam आपको WhatsApp पर आपका बजट और रिपोर्ट की जानकारी भेजेगा। आप इसे कभी भी बंद कर सकते हैं।</p><small class="waline" data-t="n_mob">OTP नहीं आएगा। इस नंबर पर SahiKaam आपके अंदाज़े और रिपोर्ट के बारे में संपर्क कर सकता है।</small></div>
         <div class="f"><label for="nm" data-t="q_name">आपका नाम (चाहें तो)</label><input id="nm" name="name" type="text" autocapitalize="words" autocomplete="name" maxlength="60" data-clarity-mask="true"></div>
         <p class="err" id="err2" role="alert" hidden></p>
@@ -61,8 +61,9 @@
       </form>
 
       <div id="answer" tabindex="-1" hidden>
-        <p class="lab" data-t="yours">आपके घर का मोटा खर्च</p>
+        <p class="lab" data-t="yours">आपके घर का बजट</p>
         <p class="big" id="range"></p>
+        <p data-t="r_more">पूरा जोड़ और एक-एक चीज़ का हिसाब रिपोर्ट में है।</p>
         <p id="where"></p>
         <p class="fit" id="plus" hidden></p>
         <p class="fit" id="fit" hidden></p>
@@ -74,6 +75,36 @@
     </main>
   </div>
 </header>
+
+<section class="sec kit" id="kit"><div class="w">
+  <h2 data-t="k_h">आपके घर की पूरी रिपोर्ट</h2>
+  <div class="split">
+    <div class="sheet" id="list"><div class="cols"><span data-t="k_a">चीज़</span><span data-t="k_b">कितनी</span><span data-t="k_c">रेट और रकम</span></div><ul id="sheet"></ul><p class="s" id="lines"></p></div>
+    <div>
+      <div class="card" id="buy"><p class="price">₹199</p>
+        <div id="first"><p style="margin-bottom:14px" data-t="first">रिपोर्ट आपके घर के हिसाब से बनती है, इसलिए पहले 10 सवालों के जवाब दीजिए।</p><a class="btn go" href="#ask" data-t="start">सवाल शुरू कीजिए</a></div>
+        <form id="pay" novalidate hidden>
+          <p class="err" id="err3" role="alert" hidden></p>
+          <button class="go" id="paybtn" data-t="p_btn">₹199 दीजिए और रिपोर्ट लीजिए</button>
+          <p class="s fine" data-t="p_fine">UPI, कार्ड और नेट बैंकिंग। अकाउंट नहीं बनाना है। पैसा दो बार कटे या रिपोर्ट न खुले तो पैसा वापस होता है।</p>
+        </form>
+        <div class="mock" id="mock" hidden><h3 data-t="m_h">नमूना भुगतान</h3><p data-t="m_t">असली साइट पर यहाँ Razorpay की ₹199 वाली खिड़की खुलेगी।</p><button type="button" class="go" id="paid" data-t="m_ok">भुगतान हो गया, ऐसा मानिए</button><button type="button" class="link" id="nopay" data-t="m_no">वापस</button></div>
+        <div class="done" id="done" tabindex="-1" hidden><p class="lab" data-t="d_ok">₹199 मिल गए</p><h3 id="d_h"></h3>
+          <div class="dl"><button type="button" class="btn go" id="open"><span data-t="d_rep">घर की रिपोर्ट खोलिए</span><span>PDF</span></button><div id="docs" class="dl" style="margin:0"></div></div>
+          <button type="button" class="btn keepit" id="wa" disabled data-t="wa">रिपोर्ट का लिंक अपने WhatsApp पर रखिए</button>
+          <p class="s" data-t="d_keep">इसी फ़ोन पर यह पेज दोबारा खोलेंगे तो रिपोर्ट सबसे ऊपर मिलेगी।</p><!--sample--><p class="s" data-t="d_note" style="margin-top:8px">नमूने में रिपोर्ट इसी पेज पर खुलती है। असली साइट पर इसकी PDF और साथ के चारों काग़ज़ डाउनलोड होंगे और WhatsApp वाला बटन चलेगा।</p><!--/sample--></div>
+      </div>
+    </div>
+  </div>
+  <h3 class="with" data-t="g_h">रिपोर्ट में क्या-क्या मिलेगा</h3>
+  <ul class="gets">
+    <li data-t="g1">आपके जवाबों से बना हिसाब, सामान और मज़दूरी अलग-अलग</li>
+    <li data-t="g2">सीमेंट की बोरी, सरिये के किलो, ईंट और टाइल की पूरी गिनती</li>
+    <li data-t="g3">बचत का हिस्सा: कहाँ, कैसे और अंदाज़न कितनी</li>
+    <li data-t="g4">लेबर ठेकेदार के साथ एग्रीमेंट का फ़ॉर्मेट और उसे भरने की गाइड</li>
+    <li data-t="g5">नींव से पेंट तक की चेकलिस्ट और घर खुद जाँचने की किताब</li>
+  </ul>
+</div></section>
 
 <section class="sec"><div class="w">
   <h2 data-t="s_h">हर चीज़ का हिसाब हाथ में हो तो खर्च बचता है</h2>
@@ -89,37 +120,6 @@
   </div>
 </div></section>
 
-<section class="sec kit" id="kit"><div class="w">
-  <h2 data-t="k_h">आपके घर की पूरी रिपोर्ट</h2>
-  <p class="price">₹199</p>
-  <div class="split">
-    <div class="sheet"><img src="logo.svg" alt=""><h3 data-t="k_sheet">हर चीज़: कितनी, किस रेट पर, कितने की</h3><ul id="sheet"></ul></div>
-    <div>
-      <ul class="gets">
-        <li data-t="g1">आपके जवाबों से बना हिसाब, सामान और मज़दूरी अलग-अलग</li>
-        <li data-t="g2">सीमेंट की बोरी, सरिये के किलो, ईंट और टाइल की पूरी गिनती</li>
-        <li data-t="g3">बचत का हिस्सा: कहाँ, कैसे और अंदाज़न कितनी</li>
-        <li data-t="g4">लेबर ठेकेदार के साथ एग्रीमेंट का फ़ॉर्मेट और उसे भरने की गाइड</li>
-        <li data-t="g5">नींव से पेंट तक की चेकलिस्ट और घर खुद जाँचने की किताब</li>
-      </ul>
-      <div class="card" id="buy">
-        <div id="first"><p style="margin-bottom:14px" data-t="first">रिपोर्ट आपके घर के हिसाब से बनती है, इसलिए पहले 10 सवालों के जवाब दीजिए।</p><a class="btn go" href="#ask" data-t="start">सवाल शुरू कीजिए</a></div>
-        <form id="pay" novalidate hidden>
-          <h3 style="margin-bottom:12px" data-t="p_h">रिपोर्ट अभी डाउनलोड कीजिए</h3>
-          <p class="err" id="err3" role="alert" hidden></p>
-          <button class="go" id="paybtn" data-t="p_btn">₹199 दीजिए और रिपोर्ट लीजिए</button>
-          <p class="s fine" data-t="p_fine">UPI, कार्ड और नेट बैंकिंग। अकाउंट नहीं बनाना है। पैसा दो बार कटे या रिपोर्ट न खुले तो पैसा वापस होता है।</p>
-        </form>
-        <div class="mock" id="mock" hidden><h3 data-t="m_h">नमूना भुगतान</h3><p data-t="m_t">असली साइट पर यहाँ Razorpay की ₹199 वाली खिड़की खुलेगी।</p><button type="button" class="go" id="paid" data-t="m_ok">भुगतान हो गया, ऐसा मानिए</button><button type="button" class="link" id="nopay" data-t="m_no">वापस</button></div>
-        <div class="done" id="done" tabindex="-1" hidden><p class="lab" data-t="d_ok">₹199 मिल गए</p><h3 id="d_h"></h3>
-          <div class="dl"><button type="button" class="btn go" id="open"><span data-t="d_rep">घर की रिपोर्ट खोलिए</span><span>PDF</span></button><div id="docs" class="dl" style="margin:0"></div></div>
-          <button type="button" class="btn keepit" id="wa" disabled data-t="wa">रिपोर्ट का लिंक अपने WhatsApp पर रखिए</button>
-          <p class="s" data-t="d_keep">इसी फ़ोन पर यह पेज दोबारा खोलेंगे तो रिपोर्ट सबसे ऊपर मिलेगी।</p><!--sample--><p class="s" data-t="d_note" style="margin-top:8px">नमूने में रिपोर्ट इसी पेज पर खुलती है। असली साइट पर इसकी PDF और साथ के चारों काग़ज़ डाउनलोड होंगे और WhatsApp वाला बटन चलेगा।</p><!--/sample--></div>
-      </div>
-    </div>
-  </div>
-</div></section>
-
 <section class="sec"><div class="w">
   <h2 data-t="f_h" style="margin-bottom:12px">पैसे देने से पहले जान लीजिए</h2>
   <details open><summary data-t="f1">अंदाज़ा कितना सही है?</summary><p id="f1t"></p></details>
@@ -130,7 +130,7 @@
 <footer><div class="w"><img src="logo.svg" alt="SahiKaam"><p><a href="mailto:team@sahikaam.com">team@sahikaam.com</a></p><p><a href="https://sahikaam.com/privacy" data-t="l_priv">प्राइवेसी</a><a href="https://sahikaam.com/terms" data-t="l_terms">नियम</a><a href="https://sahikaam.com/refund-policy" data-t="l_ref">रिफ़ंड</a></p></div></footer>
 </div>
 <div id="rep" hidden><div class="repbar"><div class="w"><button type="button" id="close" data-t="r_back">वापस पेज पर</button><span class="s" data-t="r_note">नमूना रिपोर्ट, आपके जवाबों से</span></div></div><div id="repbody" tabindex="-1"></div></div>
-<div class="stick" id="stick" hidden><div class="w"><b><span id="st1"></span><small data-t="st2">आपके घर का मोटा खर्च</small></b><a class="btn" href="#buy" data-t="st3">₹199 की रिपोर्ट</a></div></div>
+<div class="stick" id="stick" hidden><div class="w"><b><span id="st1"></span><small data-t="st2">आपके घर का बजट</small></b><a class="btn" href="#buy" data-t="st3">₹199 की रिपोर्ट</a></div></div>
 <!--sample--><script src="engine.js"></script>
 <script src="quote.js"></script>
 <script src="report.js"></script><!--/sample-->

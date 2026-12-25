@@ -9,7 +9,6 @@ const t = w => w[L === 'hi' ? 0 : 1], lakhWord = () => L === 'hi' ? 'लाख' 
 /* money as people say it: half lakhs, or crore with two places */
 const half = v => String(Math.round(v / 5e4) / 2), cr = v => String(+(v / 1e7).toFixed(2));
 const span = (a, b, big = b >= 1e7) => big ? [cr(a), cr(b), crWord()] : [half(a), half(b), lakhWord()];
-const to = () => L === 'hi' ? 'से' : 'to';
 
 function seg(k, list){
   $('g-' + k).innerHTML = list.map(([v, a, b]) => `<label><input type="radio" name="${k}" id="${k}-${v}" value="${v}"${A[k] === v ? ' checked' : ''}><span>${a}${b ? `<em>${b}</em>` : ''}</span></label>`).join('');
@@ -90,20 +89,19 @@ function show(v, focus = true){
   view = v; $('form').hidden = v !== 'form'; $('gate').hidden = v !== 'gate'; $('answer').hidden = v !== 'answer';
   const got = v === 'answer'; $('first').hidden = got; $('stick').hidden = !got; if (!got) { $('mock').hidden = $('done').hidden = true; }
   $('pay').hidden = !got || !$('mock').hidden || !$('done').hidden;
-  slabs(); answer(); live();
+  slabs(); sheet(); answer(); live();
   if (focus) { $('ask').scrollIntoView({block: 'start'}); if (got) $('answer').focus({preventScroll: true}); }
 }
 function answer(){
   if (!Q) return;
-  const [a, b, u] = span(Q.low, Q.high || 0, Q.crore);
-  $('half').innerHTML = `${t(T.from(a))} <span class="mask" aria-hidden="true"></span> ${u}`;
-  if (view !== 'answer') { $('range').textContent = ''; return; }          // the full figure is written only after the number
-  $('range').textContent = `₹${a} ${to()} ${b} ${u}`; $('st1').textContent = `₹${a} ${to()} ${b} ${u}`;
+  $('half').innerHTML = t(T.start('<span class="mask" aria-hidden="true"></span>', lakhWord()));   // before the number the server sends no figure at all
+  if (view !== 'answer') { $('range').textContent = ''; return; }
+  const [a, , u] = span(Q.low, 0, Q.crore); $('range').textContent = $('st1').textContent = t(T.start(a, u));
   $('where').textContent = t(T.where(cityName()));
   const F = T.fact;
-  $('facts').innerHTML = [[nf(Q.area) + ' sqft', F[0]], [`${Q.beds}BHK, ${t(T.fl(Q.floors))}`, F[1]], ['₹' + nf(Math.round(Q.psf / 10) * 10), F[2]]].map(([v, k]) => `<div><span>${t(k)}</span><b>${v}</b></div>`).join('');
-  const names = Q.picked.filter(k => k !== 'tower' && k !== 'modUp').map(k => k === 'wall' ? T.wall1 : T.ex.find(e => e[0] === (k === 'modLow' ? 'mod' : k))[1]).map(t).join(', '), [ha, hb, hu] = span(...Q.house, Q.crore);
-  $('plus').hidden = !Q.picked.length; $('plus').textContent = [Q.extra ? t(T.plus(`${ha} ${to()} ${hb} ${hu}`, nf(Math.round(Q.extra / 5e3) * 5e3), names)) : '', Q.picked.includes('tower') ? t(T.plusT) : ''].filter(Boolean).join(' ');
+  $('facts').innerHTML = [[nf(Q.area) + ' sqft', F[0]], [`${Q.beds}BHK, ${t(T.fl(Q.floors))}`, F[1]]].map(([v, k]) => `<div><span>${t(k)}</span><b>${v}</b></div>`).join('');
+  const names = Q.picked.filter(k => k !== 'tower' && k !== 'modUp').map(k => k === 'wall' ? T.wall1 : T.ex.find(e => e[0] === (k === 'modLow' ? 'mod' : k))[1]).map(t).join(', ');
+  $('plus').hidden = !Q.picked.length; $('plus').textContent = [names && t(T.plus(names)), Q.picked.includes('tower') && t(T.plusT)].filter(Boolean).join(' ');
   const c = Q.changed; $('fit').hidden = !c && !Q.noWall;
   if (!c) $('fit').textContent = Q.noWall ? t(T.nowall) : '';
   if (c) $('fit').textContent = t(T.chg([c.floors != null && t(T.c_floors(c.floors)), c.beds != null && t(T.c_beds(c.beds)), c.cars != null && t(T.c_cars(c.cars)), c.master && t(T.c_rooms), c.tight && t(T.c_tight), c.open != null && t(T.c_open(Math.round(c.open * 100)))].filter(Boolean).join(', ')));
@@ -112,9 +110,12 @@ function slabs(){
   const on = Q && view === 'answer' ? Q.slab : -1, k = v => v / 1e5;
   $('slab').innerHTML = `<li class="h">${T.slabh.map(h => `<span>${t(h)}</span>`).join('')}</li>` + SAVE.slabs.map((s, i) => `<li${i === on ? ' class="on"' : ''}><span>${t(!s.from ? T.under(k(s.to)) : s.to ? T.band(k(s.from), k(s.to)) : T.over(k(s.from)))}</span><b>${t(T.band(k(s.save[0]), k(s.save[1])))}</b></li>`).join('');
 }
+/* The list over the pay button: four counts of this house are open, the rest are names. The bars and locks stand for figures that never reach this page. */
+const LOCK = () => `<svg viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="${t(T.locked)}"><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="7" width="10" height="7" rx="1.6" fill="currentColor"/></svg>`;
 function sheet(){
-  $('sheet').innerHTML = T.parts.map((p, i) => i ? `<li><i>${i + 1}</i><span>${t(p)}</span><u></u></li>`
-    : `<li><i>1</i><b>${t(p)}</b><u></u></li><li class="open">${T.rows.map(r => `<div class="row"><span>${t(r)}</span><u></u></div>`).join('')}</li>`).join('');
+  const c = view === 'answer' && Q ? Q.counts : null, v = c && [c.cement, c.steel, c.wire.reduce((a, b) => a + b, 0), c.tile];
+  $('sheet').innerHTML = T.open.map((n, i) => `<li${c ? ' class="has"' : ''}><span>${t(n)}<small>${t(c && i === 2 ? T.wires(...c.wire) : T.opens[i])}</small></span>${c ? `<b>${t(T.cnt[i](nf(v[i])))}</b>` : '<u></u>'}${LOCK()}</li>`).join('') + T.lock.map(n => `<li><span>${t(n)}</span><u></u>${LOCK()}</li>`).join('');
+  $('lines').hidden = !c; $('lines').textContent = c ? t(T.lines(c.lines)) : '';
 }
 
 /* the house follows the answers: floors, balconies, cars, wall */

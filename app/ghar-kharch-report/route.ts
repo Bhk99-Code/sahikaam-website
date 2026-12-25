@@ -22,8 +22,14 @@ export async function GET() {
   const books = `<script>window.GHAR_BOOKS=${JSON.stringify(canAdd ? booksOffer() : null)}</script>`;
   // One wording for both pages: the step with the number, the WhatsApp line and the name comes whole from the short page, which has no savings box and no name at the payment.
   const gate = s.match(/<form id="gate"[\s\S]*?<\/form>/)?.[0];
-  if (!gate) return closed();
-  const html = fs.readFileSync(file, "utf8").replace(/<!--sample-->[\s\S]*?<!--\/sample-->/g, "")
+  const list = s.match(/<div class="sheet" id="list">[\s\S]*?<\/ul><p[^>]*><\/p><\/div>/)?.[0];
+  if (!gate || !list) return closed();
+  let own = fs.readFileSync(file, "utf8").replace('<ul id="sheet" hidden></ul>', "").replace(/(<p class="lab" data-t="yours">)[^<]*(<\/p>\s*<p class="big" id="range"><\/p>)/, '$1आपके घर का बजट$2<p data-t="r_more">पूरा जोड़ और एक-एक चीज़ का हिसाब रिपोर्ट में है।</p>').replace(/(data-t="st2">)[^<]*/, "$1आपके घर का बजट");
+  // After the budget comes the list with its open counts, then the choice and the payment. The pages from the example report follow below.
+  const r = own.indexOf('<section class="sec" id="report">'), t = own.indexOf('<section class="sec tint" id="take">'), q = own.indexOf('<section class="sec" id="faq">');
+  if (r > 0 && t > r && q > t) own = own.slice(0, r) + own.slice(t, q) + own.slice(r, t) + own.slice(q);
+  own = own.replace(/(<section class="sec tint" id="take">[\s\S]*?)(<div class="opts")/, (_, a, b) => a + list + b);
+  const html = own.replace(/<!--sample-->[\s\S]*?<!--\/sample-->/g, "")
     .replace(/<meta name="claude:search"[^>]*>/, '<meta name="description" content="घर बनाने का मोटा खर्च मुफ़्त में देखिए। पूरी रिपोर्ट में सीमेंट, सरिया, ईंट और हर चीज़ की गिनती, रेट और रकम।">')
     .replace(/(href|src)="(full\.css|logo\.svg|(?:words|words-full|cities|landing|full)\.js|book[1-7]\.jpg|house\.webp)"/g, '$1="/ghar/$2"')
     .replace(/<form id="gate"[\s\S]*?<\/form>/, () => gate).replace(/<div class="save">[\s\S]*?<\/div>/, "").replace(/<div class="f"><label for="nm"[\s\S]*?<\/div>/g, (x) => (x.includes("p_name") ? "" : x))
