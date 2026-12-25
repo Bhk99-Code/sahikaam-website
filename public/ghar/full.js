@@ -36,7 +36,7 @@ all('[name=take]').forEach(e => e.addEventListener('change', () => locked() ? sh
 const mail = () => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test($('bm').value.trim());
 document.addEventListener('submit', e => {
   if (e.target.id !== 'pay' || !books) return;
-  const bad = $('nm').value.trim() && !mail(); $('err4').hidden = !bad; $('err4').textContent = bad ? (en() ? 'Enter a valid email, like name@gmail.com' : 'सही ईमेल लिखिए, जैसे naam@gmail.com') : '';
+  const bad = !mail(); $('err4').hidden = !bad; $('err4').textContent = bad ? (en() ? 'Enter a valid email, like name@gmail.com' : 'सही ईमेल लिखिए, जैसे naam@gmail.com') : '';
   if (bad) { e.preventDefault(); e.stopPropagation(); $('bm').focus(); } else show();
 }, true);
 

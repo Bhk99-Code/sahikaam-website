@@ -107,7 +107,6 @@ function answer(){
   const c = Q.changed; $('fit').hidden = !c && !Q.noWall;
   if (!c) $('fit').textContent = Q.noWall ? t(T.nowall) : '';
   if (c) $('fit').textContent = t(T.chg([c.floors != null && t(T.c_floors(c.floors)), c.beds != null && t(T.c_beds(c.beds)), c.cars != null && t(T.c_cars(c.cars)), c.master && t(T.c_rooms), c.tight && t(T.c_tight), c.open != null && t(T.c_open(Math.round(c.open * 100)))].filter(Boolean).join(', ')));
-  const s = SAVE.slabs[Q.slab]; $('saveline').textContent = `₹${s.save[0] / 1e5} ${to()} ${s.save[1] / 1e5} ${lakhWord()}`;
 }
 function slabs(){
   const on = Q && view === 'answer' ? Q.slab : -1, k = v => v / 1e5;
@@ -159,7 +158,7 @@ $('form').addEventListener('input', e => {
 /* one question to whoever does the sums: without a number only the lower end comes back */
 async function ask(mobile, ev){
   if (!LIVE) { full = quoteFor(book, A); return publicView(full, SAVE, !!mobile); }
-  const r = await fetch('/api/ghar/estimate', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({a: A, mobile, lang: L, ev, wa: mobile && $('waline') ? L + '-2' : undefined})});
+  const r = await fetch('/api/ghar/estimate', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({a: A, mobile, name: mobile ? $('nm').value.trim() : undefined, lang: L, ev, wa: mobile && $('waline') ? L + '-2' : undefined})});
   if (!r.ok) throw Error('estimate ' + r.status); return r.json();
 }
 const busy = async (b, f, err) => { b.disabled = true; try { await f(); } catch (e) { console.error(e); fail(err, e.say || T.e_net); } b.disabled = false; };
@@ -184,7 +183,6 @@ $('gate').addEventListener('submit', async e => {
 });
 $('pay').addEventListener('submit', e => {
   e.preventDefault();
-  if (!$('nm').value.trim()) { $('nm').focus(); return fail('err3', T.e_name); }
   fail('err3'); track('InitiateCheckout', {content_name: 'ghar-kharch-report', value: window.GHAR_EXT?.total() ?? 199, currency: 'INR'});
   if (LIVE) busy($('paybtn'), () => pay(), 'err3'); else { $('pay').hidden = true; $('mock').hidden = false; }
 });
@@ -197,7 +195,7 @@ const INAPP = /FBAN|FBAV|FB_IAB|Instagram|; wv\)/i.test(navigator.userAgent);
 const line = document.createElement('p'), whole = document.createElement('button'); line.className = 's'; line.id = 'again'; line.setAttribute('role', 'status'); line.hidden = whole.hidden = true; line.style.marginBottom = '12px';
 whole.type = 'button'; whole.id = 'whole'; whole.className = 'link'; $('paybtn').before(line); $('paybtn').after(whole);
 let said = null; const tell = w => { said = w; line.hidden = !w; line.textContent = w ? t(w) : ''; whole.textContent = t(T.whole); };
-whole.onclick = () => { fail('err3'); if ($('nm').value.trim()) busy(whole, () => pay(true), 'err3'); };
+whole.onclick = () => { fail('err3'); busy(whole, () => pay(true), 'err3'); };
 /* what is needed to stand here again after Razorpay's page. Only in this tab, and gone once it is paid. */
 const HOLD = 'ghar-pay', held = () => { try { const h = JSON.parse(sessionStorage.getItem(HOLD)); return h && h.Q && Date.now() - h.at < 6 * 36e5 ? h : null; } catch (e) { return null; } };
 const drop = () => { try { sessionStorage.removeItem(HOLD); } catch (e) { /* storage is off */ } };

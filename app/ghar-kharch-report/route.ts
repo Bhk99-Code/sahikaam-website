@@ -20,12 +20,13 @@ export async function GET() {
   // The page's payment step must know how to ask for the books order; without that the report is sold alone.
   const canAdd = fs.readFileSync(path.join(process.cwd(), "public", "ghar", "landing.js"), "utf8").includes("GHAR_EXT");
   const books = `<script>window.GHAR_BOOKS=${JSON.stringify(canAdd ? booksOffer() : null)}</script>`;
-  // One wording and one kind of box for both pages: the number and name boxes and the WhatsApp line come from the short page.
-  const box = (id: string, old: string) => s.match(new RegExp(`<input id="${id}"[^>]*>`))?.[0] ?? old, line = s.match(/<p class="waline"[\s\S]*?<\/p>/)?.[0] ?? "";
+  // One wording for both pages: the step with the number, the WhatsApp line and the name comes whole from the short page, which has no savings box and no name at the payment.
+  const gate = s.match(/<form id="gate"[\s\S]*?<\/form>/)?.[0];
+  if (!gate) return closed();
   const html = fs.readFileSync(file, "utf8").replace(/<!--sample-->[\s\S]*?<!--\/sample-->/g, "")
     .replace(/<meta name="claude:search"[^>]*>/, '<meta name="description" content="घर बनाने का मोटा खर्च मुफ़्त में देखिए। पूरी रिपोर्ट में सीमेंट, सरिया, ईंट और हर चीज़ की गिनती, रेट और रकम।">')
     .replace(/(href|src)="(full\.css|logo\.svg|(?:words|words-full|cities|landing|full)\.js|book[1-7]\.jpg|house\.webp)"/g, '$1="/ghar/$2"')
-    .replace(/<input id="mob"[^>]*>/, (x) => box("mob", x) + line).replace(/<input id="nm"[^>]*>/, (x) => box("nm", x))
+    .replace(/<form id="gate"[\s\S]*?<\/form>/, () => gate).replace(/<div class="save">[\s\S]*?<\/div>/, "").replace(/<div class="f"><label for="nm"[\s\S]*?<\/div>/g, (x) => (x.includes("p_name") ? "" : x))
     .replace(/₹1,498/g, `₹${(GHAR_PRICE + (booksOffer()?.price ?? 0)).toLocaleString("en-IN")}`).replace(/₹499/g, `₹${GHAR_PRICE}`) // its file was written when the report cost ₹499
     .replace("</head>", () => s.slice(a, b) + books + "</head>");
   return new NextResponse(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });

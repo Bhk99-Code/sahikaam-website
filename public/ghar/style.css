@@ -142,4 +142,4 @@ footer a{display:inline-block;padding:8px 9px}
 .repbar button{min-height:44px;padding:8px 0;font-size:16px}
 #repbody{padding:12px 0 40px;outline:0}
 
-.waline{margin:9px 0 0;font-size:16px;line-height:1.5;color:var(--ink)}
+.waline,.f small.waline{margin:5px 0 0;font-size:12px;line-height:1.4;color:var(--ink)}

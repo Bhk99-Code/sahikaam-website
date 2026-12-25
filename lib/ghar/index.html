@@ -53,7 +53,8 @@
         <p class="lab" data-t="ready">आपके घर का अंदाज़ा तैयार है</p>
         <p class="big" id="half"></p>
         <div class="f" style="margin-top:16px"><label for="mob" data-t="q_mob">पूरा अंदाज़ा देखने के लिए मोबाइल नंबर लिखिए</label>
-          <input id="mob" name="tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" data-clarity-mask="true"><p class="waline" id="waline" data-t="q_wa">नंबर डालकर आगे बढ़ने पर SahiKaam आपको WhatsApp पर आपका बजट और रिपोर्ट की जानकारी भेजेगा। आप इसे कभी भी बंद कर सकते हैं।</p><small data-t="n_mob">OTP नहीं आएगा। इस नंबर पर SahiKaam आपके अंदाज़े और रिपोर्ट के बारे में संपर्क कर सकता है।</small></div>
+          <input id="mob" name="tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" data-clarity-mask="true"><p class="waline" id="waline" data-t="q_wa">नंबर डालकर आगे बढ़ने पर SahiKaam आपको WhatsApp पर आपका बजट और रिपोर्ट की जानकारी भेजेगा। आप इसे कभी भी बंद कर सकते हैं।</p><small class="waline" data-t="n_mob">OTP नहीं आएगा। इस नंबर पर SahiKaam आपके अंदाज़े और रिपोर्ट के बारे में संपर्क कर सकता है।</small></div>
+        <div class="f"><label for="nm" data-t="q_name">आपका नाम (चाहें तो)</label><input id="nm" name="name" type="text" autocapitalize="words" autocomplete="name" maxlength="60" data-clarity-mask="true"></div>
         <p class="err" id="err2" role="alert" hidden></p>
         <button class="go" data-t="show">मेरा खर्च दिखाइए</button>
         <button type="button" class="link" data-edit data-t="edit">जवाब बदलने हैं</button>
@@ -66,7 +67,6 @@
         <p class="fit" id="plus" hidden></p>
         <p class="fit" id="fit" hidden></p>
         <div class="facts" id="facts"></div>
-        <div class="save"><span data-t="save1">सही जानकारी हो तो पूरे ठेके के मुक़ाबले</span><b id="saveline"></b><span data-t="save2">तक बचा सकते हैं। कैसे, यह ₹199 की रिपोर्ट में है।</span></div>
         <a class="btn go" href="#kit" data-t="see">पूरी रिपोर्ट देखिए</a>
         <button type="button" class="link" data-edit data-t="edit">जवाब बदलने हैं</button>
         <p class="s" data-t="rough">यह बिना नक्शे का अंदाज़ा है, कोटेशन नहीं।</p>
@@ -106,7 +106,6 @@
         <div id="first"><p style="margin-bottom:14px" data-t="first">रिपोर्ट आपके घर के हिसाब से बनती है, इसलिए पहले 10 सवालों के जवाब दीजिए।</p><a class="btn go" href="#ask" data-t="start">सवाल शुरू कीजिए</a></div>
         <form id="pay" novalidate hidden>
           <h3 style="margin-bottom:12px" data-t="p_h">रिपोर्ट अभी डाउनलोड कीजिए</h3>
-          <div class="f"><label for="nm" data-t="p_name">रिपोर्ट पर किसका नाम लिखें?</label><input id="nm" name="name" type="text" autocapitalize="words" autocomplete="name" maxlength="60" data-clarity-mask="true"></div>
           <p class="err" id="err3" role="alert" hidden></p>
           <button class="go" id="paybtn" data-t="p_btn">₹199 दीजिए और रिपोर्ट लीजिए</button>
           <p class="s fine" data-t="p_fine">UPI, कार्ड और नेट बैंकिंग। अकाउंट नहीं बनाना है। पैसा दो बार कटे या रिपोर्ट न खुले तो पैसा वापस होता है।</p>

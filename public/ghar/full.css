@@ -256,4 +256,4 @@ dialog img{display:block;width:max(100%,820px);height:auto}
 .opts{gap:32px;margin-top:52px}.opt{padding:34px 34px 0}.pic{height:230px}
 }
 
-.waline{margin:9px 0 0;font-size:16px;line-height:1.5;color:var(--ink)}
+.waline,.f small.waline{margin:5px 0 0;font-size:12px;line-height:1.4;color:var(--ink)}

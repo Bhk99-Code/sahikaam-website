@@ -22,10 +22,11 @@ const no = (error: string, status: number, more = {}) => NextResponse.json({ err
 export async function POST(req: Request) {
   const ip = (req.headers.get("x-forwarded-for")?.split(",")[0] || "unknown").trim();
   if (!(await hit(`ghar-books:${ip}`.slice(0, 190), 120, 3_600_000))) return no("too many", 429);
-  const b = await req.json().catch(() => ({} as any)), name = String(b.name ?? "").replace(/\s+/g, " ").trim().slice(0, 60), id = parseSingleBoxIdentity(b.email);
-  if (!name || !id) return no("name and email needed", 400);
-  const lead = await one<{ id: string; mobile: string; answers: string }>("SELECT id, mobile, answers FROM house_leads WHERE id = ?", [String(b.lead ?? "")]);
+  const b = await req.json().catch(() => ({} as any)), id = parseSingleBoxIdentity(b.email);
+  if (!id) return no("email needed", 400);
+  const lead = await one<{ id: string; mobile: string; name: string | null; answers: string }>("SELECT id, mobile, name, answers FROM house_leads WHERE id = ?", [String(b.lead ?? "")]);
   if (!lead) return no("estimate not found", 404);
+  const name = String(b.name ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || lead.name || ""; // optional, as in ../order
   if (!isRazorpayConfigured || !gharReady()) return no("payment not ready", 503);
   const offer = booksOffer();
   if (!offer) return no("no books", 409);
@@ -46,7 +47,7 @@ export async function POST(req: Request) {
     [lead.id, user.id, BOOKS_SLUG, amount, now - 15 * 60_000]);
   const asPage = b.page === true, again = old ? await reuse(asPage, old.id, old.razorpay_order_id) : null;
   if (old && again !== null) {
-    await run("UPDATE house_leads SET name = ?, lang = ?, report_html = ? WHERE id = ?", [name, lang, html, old.lead_row]);
+    await run("UPDATE house_leads SET name = ?, lang = ?, report_html = ? WHERE id = ?", [name || null, lang, html, old.lead_row]);
     await rememberBrowser(req, old.id);
     return reply(old.razorpay_order_id, old.id, again);
   }
@@ -56,7 +57,7 @@ export async function POST(req: Request) {
   try { rzp = await startPayment(asPage, amount, orderId, lead.mobile, name, { product: GHAR_SLUG, addon: BOOKS_SLUG, user_id: user.id }, true); }
   catch (e) { console.error(e); return no("payment gateway", 502); }
   await run("INSERT INTO house_leads (id, mobile, name, answers, low, high, lang, source, order_id, report_html, created_at, parent_id) SELECT ?, mobile, ?, answers, low, high, ?, 'with books', ?, ?, ?, id FROM house_leads WHERE id = ?",
-    [crypto.randomUUID(), name, lang, orderId, html, now, lead.id]);
+    [crypto.randomUUID(), name || null, lang, orderId, html, now, lead.id]);
   await run("INSERT INTO orders (id, user_id, product_slug, addon_slug, amount, coupon_code, razorpay_order_id, status, created_at) VALUES (?, ?, ?, ?, ?, NULL, ?, 'created', ?)",
     [orderId, user.id, GHAR_SLUG, BOOKS_SLUG, amount, rzp.id, now]);
   await rememberBrowser(req, orderId);

@@ -97,6 +97,6 @@ export const leadByOrder = (orderId: string) => one<{ report_html: string | null
  * while on 25 Dec 2026; a page kept open from then may still send it, and a box left empty sends false, which stays null.
  */
 export const waLine = (v: unknown) => (v === true ? "hi-1" : v === "hi-2" || v === "en-2" ? v : null);
-export const saveLead = (id: string, mobile: string, a: Answers, low: number, high: number, lang: string, source: string, wa: string | null = null) =>
-  run("INSERT INTO house_leads (id, mobile, answers, low, high, lang, source, created_at, wa_yes_at, wa_line) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    [id, mobile, JSON.stringify(a), Math.round(low), Math.round(high), lang, source, Date.now(), wa ? Date.now() : null, wa]);
+export const saveLead = (id: string, mobile: string, a: Answers, low: number, high: number, lang: string, source: string, wa: string | null = null, name: string | null = null) =>
+  run("INSERT INTO house_leads (id, mobile, answers, low, high, lang, source, created_at, wa_yes_at, wa_line, name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [id, mobile, JSON.stringify(a), Math.round(low), Math.round(high), lang, source, Date.now(), wa ? Date.now() : null, wa, name]);

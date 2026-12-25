@@ -33,7 +33,7 @@ export async function POST(req: Request) {
   if (!mobile) return NextResponse.json({ error: "bad mobile" }, { status: 400 });
   const lead = crypto.randomUUID();
   const lang = body.lang === "en" ? "en" : "hi", line = waLine(body.wa);
-  await saveLead(lead, mobile, a, Q.low, Q.high, lang, "ghar-kharch", line);
+  await saveLead(lead, mobile, a, Q.low, Q.high, lang, "ghar-kharch", line, String(body.name ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || null);
   await rememberSource(req, lead);
   startChain(mobile, lead, line, lang);
   leadToMeta(req, body.ev, mobile);

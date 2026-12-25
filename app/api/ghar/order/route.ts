@@ -25,34 +25,30 @@ export async function GET(req: Request) {
 
 /** Starts the payment for one saved estimate. The report is made and kept here, so a later rate change cannot alter what was sold. */
 export async function POST(req: Request) {
-  const b = await req.json().catch(() => ({} as any)), name = String(b.name ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
-  if (!name) return NextResponse.json({ error: "name needed" }, { status: 400 });
-  const lead = await one<{ id: string; mobile: string; answers: string; order_id: string | null }>("SELECT id, mobile, answers, order_id FROM house_leads WHERE id = ?", [String(b.lead ?? "")]);
+  const b = await req.json().catch(() => ({} as any));
+  const lead = await one<{ id: string; mobile: string; name: string | null; answers: string; order_id: string | null }>("SELECT id, mobile, name, answers, order_id FROM house_leads WHERE id = ?", [String(b.lead ?? "")]);
   if (!lead) return NextResponse.json({ error: "estimate not found" }, { status: 404 });
+  const name = String(b.name ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || lead.name || ""; // the name is optional: without it the report has no "made for" line
   if (!isRazorpayConfigured || !gharReady()) return NextResponse.json({ error: "payment not ready" }, { status: 503 });
-  const user = await findOrCreatePhoneUser(lead.mobile, name), html = reportPage(JSON.parse(lead.answers), name, b.lang === "en" ? "en" : "hi"), now = Date.now();
+  const user = await findOrCreatePhoneUser(lead.mobile, name || null), html = reportPage(JSON.parse(lead.answers), name, b.lang === "en" ? "en" : "hi"), now = Date.now();
 
   // Pressing Pay again within 15 minutes goes back to the same unpaid order; a paid one is never sold twice.
   const old = lead.order_id ? await one<{ id: string; razorpay_order_id: string; status: string; created_at: number; user_id: string; amount: number }>("SELECT id, razorpay_order_id, status, created_at, user_id, amount FROM orders WHERE id = ?", [lead.order_id]) : null;
   if (old?.status === "paid") return NextResponse.json({ error: "already paid" }, { status: 409 });
   const asPage = b.page === true, again = old?.status === "created" && old.user_id === user.id && Number(old.amount) === GHAR_PRICE && now - Number(old.created_at) < 15 * 60_000 ? await reuse(asPage, old.id, old.razorpay_order_id) : null;
   if (old && again !== null) {
-    await run("UPDATE house_leads SET name = ?, report_html = ? WHERE id = ?", [name, html, lead.id]);
+    await run("UPDATE house_leads SET name = ?, report_html = ? WHERE id = ?", [name || null, html, lead.id]);
     await rememberBrowser(req, old.id);
     return reply(old.razorpay_order_id, old.id, again);
-  }
-  // An older unpaid order may still be paid from a bank page left open, so it keeps its own copy of the lead.
-  let leadId = lead.id;
-  if (old) {
-    leadId = crypto.randomUUID();
-    await run("INSERT INTO house_leads (id, mobile, answers, low, high, lang, source, created_at) SELECT ?, mobile, answers, low, high, lang, 'again', ? FROM house_leads WHERE id = ?", [leadId, now, lead.id]);
   }
   const orderId = crypto.randomUUID();
   let rzp;
   try { rzp = await startPayment(asPage, GHAR_PRICE, orderId, lead.mobile, name, { product: GHAR_SLUG, user_id: user.id }, b.long === true); }
   catch (e) { console.error(e); return NextResponse.json({ error: "payment gateway" }, { status: 502 }); }
   await run("INSERT INTO orders (id, user_id, product_slug, amount, coupon_code, razorpay_order_id, status, created_at) VALUES (?, ?, ?, ?, NULL, ?, 'created', ?)", [orderId, user.id, GHAR_SLUG, GHAR_PRICE, rzp.id, now]);
-  await run("UPDATE house_leads SET name = ?, order_id = ?, report_html = ? WHERE id = ?", [name, orderId, html, leadId]);
+  // An older unpaid order may still be paid from a bank page left open, so a copy of the lead with its report stays with it. The lead itself goes with the newest order.
+  if (old) await run("INSERT INTO house_leads (id, mobile, name, answers, low, high, lang, source, order_id, report_html, created_at) SELECT ?, mobile, name, answers, low, high, lang, 'again', order_id, report_html, ? FROM house_leads WHERE id = ?", [crypto.randomUUID(), now, lead.id]);
+  await run("UPDATE house_leads SET name = ?, order_id = ?, report_html = ? WHERE id = ?", [name || null, orderId, html, lead.id]);
   await rememberBrowser(req, orderId);
   await rememberSource(req, orderId);
   return reply(rzp.id, orderId, rzp.url);
