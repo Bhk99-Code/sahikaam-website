@@ -56,6 +56,7 @@ export default async function HouseLeadsPage({ searchParams }: { searchParams: {
               </div>
             ))}
           </div>
+          {sent.filter((x) => x.step === 4).map((x) => <p key={4} className="mt-3 text-[14px] text-fog"><b className="text-cream">Paid reports sent to the buyer</b> · {x.sent} sent, {x.delivered} delivered, {x.read} read</p>)}
           <p className="mt-3 text-[13px] text-fog">Bought = a report bought after this message and before the next one. Some people hide “Read” in WhatsApp, so the real number is higher.</p>
         </section>
       )}

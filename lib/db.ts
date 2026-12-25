@@ -61,7 +61,7 @@ const MYSQL_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS wa_chain (
     mobile VARCHAR(20) PRIMARY KEY, lead_id VARCHAR(36) NOT NULL, step INT NOT NULL, next_at BIGINT, ended VARCHAR(20), created_at BIGINT NOT NULL
   ) CHARACTER SET utf8mb4`,
-  // wa_sales: a report sold inside a chat. done = files already sent; next_at = when to look again (lib/ghar/waSale.ts).
+  // wa_sales: a report on its way into a chat; url = '' when it was bought on the site. done = files already sent; next_at = when to look again (lib/ghar/waSale.ts).
   `CREATE TABLE IF NOT EXISTS wa_sales (
     order_id VARCHAR(36) PRIMARY KEY, who VARCHAR(150) NOT NULL, url VARCHAR(191) NOT NULL, expires_at BIGINT NOT NULL, created_at BIGINT NOT NULL,
     next_at BIGINT, done INT NOT NULL DEFAULT 0, tries INT NOT NULL DEFAULT 0, sent_at BIGINT
@@ -76,7 +76,7 @@ const MYSQL_SCHEMA = [
     id BIGINT PRIMARY KEY AUTO_INCREMENT, order_id VARCHAR(36) NOT NULL, step VARCHAR(10) NOT NULL, reason VARCHAR(60), detail VARCHAR(200), app VARCHAR(10), created_at BIGINT NOT NULL, KEY pay_steps_order (order_id)
   ) CHARACTER SET utf8mb4`,
   // wa_sent: every follow-up message. id = the end of its payment button's address (app/ghar-pay), and what Meta's delivered / read notices bring back.
-  // step: 1 = the budget, 2 = the question of the next day, 3 = the word 5 hours after an answer. wamid = WhatsApp's own id, which a press of a button names.
+  // step: 1 = the budget, 2 = the question of the next day, 3 = the word 5 hours after an answer, 4 = a paid report. wamid = WhatsApp's own id, which a press of a button names.
   `CREATE TABLE IF NOT EXISTS wa_sent (
     id VARCHAR(40) PRIMARY KEY, who VARCHAR(150) NOT NULL, mobile VARCHAR(20) NOT NULL, lead_id VARCHAR(36) NOT NULL, step INT NOT NULL, wamid VARCHAR(191), sent_at BIGINT NOT NULL,
     delivered_at BIGINT, read_at BIGINT, failed_at BIGINT, opened_at BIGINT, talk_at BIGINT, stop_at BIGINT
@@ -118,6 +118,8 @@ const MIGRATIONS = [
   // How the building work is done, as answered on WhatsApp: given (full contract given), togive (still to be given), self.
   "ALTER TABLE house_leads ADD COLUMN work VARCHAR(10) NULL",
   "CREATE INDEX wa_sent_mobile ON wa_sent (mobile, sent_at)",
+  // When a paid report went out in the template sk_report_ready. The four papers follow when its button is pressed.
+  "ALTER TABLE wa_sales ADD COLUMN ready_at BIGINT NULL",
 ];
 
 // SQLite accepts the same statements once the MySQL-only table option is removed.

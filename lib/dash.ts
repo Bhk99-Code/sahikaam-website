@@ -93,7 +93,7 @@ export async function feed(afterVisit: number) {
     all<any>(`SELECT o.id, o.product_slug, o.addon_slug, o.amount, o.coupon_code, o.razorpay_order_id, o.status, o.created_at, o.paid_at, u.name, u.email, u.phone, u.city,
       l.name AS lead_name, l.mobile, l.answers, l.source AS lead_source, s.utm, p.utm AS lead_utm, w.order_id AS wa
       FROM orders o LEFT JOIN users u ON u.id = o.user_id LEFT JOIN house_leads l ON l.order_id = o.id
-      LEFT JOIN sources s ON s.ref = o.id LEFT JOIN sources p ON p.ref = COALESCE(l.parent_id, l.id) LEFT JOIN wa_sales w ON w.order_id = o.id ORDER BY o.created_at`),
+      LEFT JOIN sources s ON s.ref = o.id LEFT JOIN sources p ON p.ref = COALESCE(l.parent_id, l.id) LEFT JOIN wa_sales w ON w.order_id = o.id AND w.url <> '' ORDER BY o.created_at`),
     all<any>(`SELECT l.id, l.name, l.mobile, l.answers, l.low, l.high, l.lang, l.source, l.created_at, l.wa_line, s.utm, c.result,
       EXISTS (SELECT 1 FROM house_leads k JOIN orders o ON o.id = k.order_id WHERE o.status = 'paid' AND (k.id = l.id OR k.parent_id = l.id OR (k.source = 'again' AND k.mobile = l.mobile AND k.answers = l.answers))) AS paid
       FROM house_leads l LEFT JOIN sources s ON s.ref = l.id LEFT JOIN lead_calls c ON c.mobile = l.mobile

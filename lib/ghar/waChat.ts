@@ -14,7 +14,7 @@ import { quoteFor } from "./quote.js";
 import { type Answers, cleanAnswers, GHAR_PRICE, rules, saveLead } from "./server";
 import { payUrl } from "./waFollow";
 import { cleanName, nameOf } from "./waName";
-import { lastSale, lookNow, papers, rename, sendAgain, sendReport, startSale, tellOwner, wakeSales } from "./waSale";
+import { lastSale, lastSaleOf, lookNow, papers, rename, restOf, sendAgain, sendReport, startSale, tellOwner, wakeSales } from "./waSale";
 import { count, floorName, houseLine, money, plot, storeys, tidy, type Work, WORK_SAYS, workOf, WORKS } from "./waWords";
 
 /**
@@ -181,7 +181,7 @@ export async function answer(s: State, who: string, i: In): Promise<Out[]> {
   if (!id && PAY_WORDS.test(text)) {
     const sale = await lastSale(who);
     if (sale) {
-      if (await confirmGharOrder(sale.order_id)) { if (sale.sent_at) { const o = await sendAgain(who, sale.order_id); if (o) return [o]; } return [{ text: "पेमेंट मिल गया है। रिपोर्ट भेज रहे हैं।" }]; }
+      if (await confirmGharOrder(sale.order_id)) { const o = sale.sent_at ? await sendAgain(who, sale.order_id) : await restOf(sale); if (o) return [o]; return [{ text: "पेमेंट मिल गया है। रिपोर्ट भेज रहे हैं।" }]; }
       if (now < Number(sale.expires_at)) return [{ body: "पेमेंट अभी हमें नहीं दिखा। बैंक से आने में कुछ मिनट लग सकते हैं, और दिखते ही रिपोर्ट अपने आप आ जाएगी।\n\nपेमेंट नहीं किया हो तो यहाँ कीजिए।", link: `₹${GHAR_PRICE} पेमेंट करें`, url: sale.url }];
     }
   }
@@ -207,7 +207,10 @@ export async function answer(s: State, who: string, i: In): Promise<Out[]> {
     if (l) { s.a = l.a; s.lead = l.id; }
     return s.lead ? pay(s, who) : hello(s, who);
   }
-  if (k === "papers") { const sale = await lastSale(who), o = sale?.sent_at ? await sendAgain(who, sale.order_id) : null; return o ? [o] : []; } // not sent yet: wakeSales sends it now
+  if (k === "papers") { // the button under a paid report. Not sent yet: wakeSales sends it now
+    const own = v ? await lastSaleOf(v) : null, sale = own?.who === who ? own : await lastSale(who), o = !sale ? null : sale.sent_at ? await sendAgain(who, sale.order_id) : await restOf(sale, sale === own);
+    return o ? [o] : [];
+  }
   if (k === "rname") { s.q = "rname"; s.order = v; return [{ text: "रिपोर्ट पर जो नाम चाहिए, वह यहीं लिखिए।" }]; }
   if (s.q === "rname" && !id && text) {
     const name = text.replace(/[<>*_~`]/g, "").replace(/\s+/g, " ").trim().slice(0, 60), order = s.order ?? "";

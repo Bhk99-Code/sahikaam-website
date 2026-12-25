@@ -7,18 +7,20 @@ import { downloadToken } from "@/lib/downloadToken";
 import { isEmailConfigured, isRazorpayConfigured, SITE_URL, SUPPORT_EMAIL } from "@/lib/env";
 import { sendMail } from "@/lib/mail";
 import { createPaymentLink } from "@/lib/razorpay";
-import { type Out, waReady, waSend, waUpload } from "@/lib/whatsapp";
+import { followOn, type Out, stopped, waReady, waSend, waUpload } from "@/lib/whatsapp";
 import { confirmGharOrder } from "./confirm";
 import { docPath, GHAR_DOCS, GHAR_PRICE, GHAR_SLUG, reportPage, toPdf, withName, withPicture } from "./server";
 
 /**
  * The ₹499 report sold and delivered inside a WhatsApp chat. Nothing is asked before the payment, not even a name.
- * Outside 24 hours after the customer's last word WhatsApp lets us send only approved templates. Who pays then (from the button of a
- * follow-up message, without ever writing) gets the report on the page after payment, and in the chat as soon as they write a word there.
+ * A report bought on the site comes here too (waPaid.ts), so that it also arrives on WhatsApp.
+ * Outside 24 hours after the customer's last word WhatsApp lets us send only approved templates. Who pays then gets the report in the
+ * template sk_report_ready, and the four papers when they press its button. Should that not work, the report is on the page after
+ * payment, and comes into the chat as soon as they write a word there.
  * Whether it is paid is always asked from Razorpay; a notice, a returned page or a message is only a reason to ask now.
  */
 const LINK_MS = 22 * 3600_000, MIN = 60_000;
-type Sale = { order_id: string; who: string; url: string; expires_at: number; created_at: number; next_at: number | null; done: number; tries: number; sent_at: number | null };
+type Sale = { order_id: string; who: string; url: string; expires_at: number; created_at: number; next_at: number | null; done: number; tries: number; sent_at: number | null; ready_at: number | null };
 
 export const reportLink = (orderId: string) => `${SITE_URL}/api/ghar/report/${orderId}?t=${downloadToken(orderId)}`;
 const DOC_HI = ["लेबर एग्रीमेंट का फ़ॉर्मेट", "एग्रीमेंट कैसे भरें", "घर की चेकलिस्ट", "घर खुद जाँचने की किताब"];
@@ -66,9 +68,18 @@ export async function sendAgain(who: string, orderId: string): Promise<Out | nul
   const s = await one<Sale>("SELECT * FROM wa_sales WHERE order_id = ?", [orderId]);
   if (!s) return { body: "आपकी रिपोर्ट यहाँ है।", link: "रिपोर्ट खोलिए", url: reportLink(orderId) }; // bought on the page
   if (s.who !== who) return null;
-  if (s.sent_at) await run("UPDATE wa_sales SET sent_at = NULL, done = 0, tries = 0, next_at = ? WHERE order_id = ?", [Date.now(), orderId]);
-  lookNow();
+  // It goes out when chat() has kept their new word (wakeSales): before that the 24 hours would still look over.
+  if (s.sent_at || s.ready_at) await run("UPDATE wa_sales SET sent_at = NULL, ready_at = NULL, done = 0, tries = 0, next_at = NULL WHERE order_id = ?", [orderId]);
   return { text: "रिपोर्ट दोबारा भेज रहे हैं।" };
+}
+
+/** The button under sk_report_ready, or a word asking for the report after it: what is still missing goes out now (wakeSales). Null = this sale is not waiting for that. */
+export async function restOf(s: Sale, pressed = false): Promise<Out | null> {
+  if (!s.ready_at || s.sent_at) return null;
+  const came = pressed || await one("SELECT id FROM wa_sent WHERE lead_id IN (SELECT id FROM house_leads WHERE order_id = ?) AND step = 4 AND (delivered_at IS NOT NULL OR read_at IS NOT NULL)", [s.order_id]);
+  if (!came) return sendAgain(s.who, s.order_id);
+  await run("UPDATE wa_sales SET ready_at = NULL, next_at = NULL, tries = 0 WHERE order_id = ?", [s.order_id]);
+  return { text: "रिपोर्ट ऊपर वाले संदेश में है। साथ के कागज़ भेज रहे हैं।" };
 }
 
 export const lastSaleOf = (orderId: string) => one<Sale>("SELECT * FROM wa_sales WHERE order_id = ?", [orderId]);
@@ -115,6 +126,45 @@ async function handOver(s: Sale) {
   return true;
 }
 
+/** Meta's passing troubles: tried again. Everything else will not get better by itself. */
+const PASSING = new Set(["", "4", "80007", "130429", "131000", "131016", "131056"]);
+/** Next may load this file more than once, so what the parts must share hangs on globalThis. */
+const G: { badUntil: number; told: number } = ((globalThis as any).__waReady ??= { badUntil: 0, told: 0 });
+/** May a paid report go out as a template now? */
+export const readyOn = async (who: string) => followOn() && Date.now() >= G.badUntil && !(await stopped(who));
+/** The paid report inside the approved template, for somebody we may not write to freely. "no" = it cannot go this way. */
+async function sendReady(s: Sale): Promise<"sent" | "later" | "no"> {
+  if (!(await readyOn(s.who))) return "no";
+  const l = await one<{ id: string; mobile: string; lang: string; report_html: string | null; addon_slug: string | null }>("SELECT l.id, l.mobile, l.lang, l.report_html, o.addon_slug FROM house_leads l JOIN orders o ON o.id = l.order_id WHERE o.id = ?", [s.order_id]);
+  if (!l?.report_html || l.lang !== "hi" || l.addon_slug) return "no";
+  const name = "SahiKaam-ghar-kharch-report.pdf", pdf = await toPdf(withPicture(l.report_html)), file = pdf && (await waUpload(pdf, name));
+  if (!file) return "later";
+  const id = crypto.randomBytes(12).toString("base64url");
+  await run("INSERT INTO wa_sent (id, who, mobile, lead_id, step, sent_at) VALUES (?, ?, ?, ?, 4, ?)", [id, s.who, l.mobile, l.id, Date.now()]);
+  const res = await waSend(s.who, { template: "sk_report_ready", vars: [], file: { id: file, name }, replies: [`papers:${s.order_id}`] }, id);
+  if (res.ok || res.code === "timeout") { // no answer: it may have gone, and is looked at again below
+    if (res.id) await run("UPDATE wa_sent SET wamid = ? WHERE id = ?", [res.id, id]);
+    await run("UPDATE wa_sales SET ready_at = ?, done = 2, tries = 0, next_at = ? WHERE order_id = ?", [Date.now(), Date.now() + READY_MS, s.order_id]);
+    return "sent";
+  }
+  await run("DELETE FROM wa_sent WHERE id = ?", [id]);
+  if (PASSING.has(res.code ?? "") || /^5\d\d$/.test(res.code ?? "")) return "later";
+  if (!["off", "131026", "131049", "131050"].includes(res.code ?? "")) { // not about this one person: the template, the token or the payment method
+    G.badUntil = Date.now() + 30 * MIN;
+    if (Date.now() - G.told > 6 * 60 * MIN) { G.told = Date.now(); await tellOwner("WhatsApp: paid reports do not go out by themselves", `Meta refused the message with the report, error ${res.code}. Look at the template sk_report_ready in WhatsApp Manager, the token and the payment method. Buyers still get the report on the page after payment.`); }
+  }
+  return "no";
+}
+/** WhatsApp gives the template up after 12 hours. Not arrived by then: once more, then the owner hears of it. */
+const READY_MS = 13 * 60 * MIN;
+async function afterReady(s: Sale) {
+  const rows = await all<{ delivered_at: number | null; read_at: number | null; failed_at: number | null }>("SELECT delivered_at, read_at, failed_at FROM wa_sent WHERE step = 4 AND lead_id IN (SELECT id FROM house_leads WHERE order_id = ?) ORDER BY sent_at DESC", [s.order_id]);
+  if (rows.some((r) => r.delivered_at || r.read_at)) { await run("UPDATE wa_sales SET next_at = NULL WHERE order_id = ?", [s.order_id]); return; }
+  if (rows.length < 2 && !rows[0]?.failed_at) { await run("UPDATE wa_sales SET ready_at = NULL, done = 0, next_at = ? WHERE order_id = ?", [Date.now(), s.order_id]); return; }
+  await run("UPDATE wa_sales SET ready_at = NULL, done = 0, next_at = NULL WHERE order_id = ?", [s.order_id]);
+  await tellOwner("WhatsApp: a paid report did not arrive", `The report of order ${s.order_id} could not be delivered on WhatsApp. The buyer saw it on the page after payment. If they write to us on WhatsApp, it goes into the chat.\nOpen it in the admin: ${SITE_URL}/admin/orders/${s.order_id}`);
+}
+
 /** Looks at one sale. The page after payment and Razorpay's notice often ask in the same second: only the first of them works on it. */
 const busy: Set<string> = ((globalThis as any).__waSales ??= new Set());
 export async function look(s: Sale): Promise<boolean> {
@@ -134,13 +184,16 @@ async function lookOnce(s: Sale): Promise<boolean> {
     await run("UPDATE wa_sales SET next_at = ? WHERE order_id = ?", [next, s.order_id]);
     return false;
   }
-  if (!(await windowOpen(s.who))) {
+  if (s.ready_at) { await afterReady(s); return false; }
+  const open = await windowOpen(s.who), way = open ? null : await sendReady(s);
+  if (way === "sent") return false;
+  if (way === "no") {
     // They have the report on the page after payment. In the chat it waits for their next word (wakeSales).
     await run("UPDATE wa_sales SET next_at = NULL WHERE order_id = ?", [s.order_id]);
-    await tellOwner("WhatsApp: paid, report waits for a word", `Order ${s.order_id} was paid from the button of a WhatsApp message. The buyer has not written to us in the last 24 hours, so WhatsApp does not let us send the report into the chat yet. The page after payment showed it, and it goes into the chat as soon as they write.\nOpen it in the admin: ${SITE_URL}/admin/orders/${s.order_id}`);
+    if (s.url) await tellOwner("WhatsApp: paid, report waits for a word", `Order ${s.order_id} was paid from the button of a WhatsApp message. The buyer has not written to us in the last 24 hours, so WhatsApp does not let us send the report into the chat yet. The page after payment showed it, and it goes into the chat as soon as they write.\nOpen it in the admin: ${SITE_URL}/admin/orders/${s.order_id}`);
     return false;
   }
-  if (await handOver(s)) return true;
+  if (open && (await handOver(s))) return true;
   const tries = Number(s.tries) + 1;
   await run("UPDATE wa_sales SET tries = ?, next_at = ? WHERE order_id = ?", [tries, tries < 12 ? now + Math.min(tries * 2, 20) * MIN : null, s.order_id]);
   // Paid but not delivered: the owner must hear of it early.
@@ -150,7 +203,7 @@ async function lookOnce(s: Sale): Promise<boolean> {
 
 /** Somebody has written: a report they paid for and never got in the chat goes out now. True when there is one. */
 export async function wakeSales(who: string): Promise<boolean> {
-  return Boolean((await run("UPDATE wa_sales SET next_at = ?, tries = 0 WHERE who = ? AND sent_at IS NULL AND next_at IS NULL AND order_id IN (SELECT id FROM orders WHERE status = 'paid')", [Date.now(), who])).changes);
+  return Boolean((await run("UPDATE wa_sales SET next_at = ?, tries = 0 WHERE who = ? AND sent_at IS NULL AND ready_at IS NULL AND next_at IS NULL AND order_id IN (SELECT id FROM orders WHERE status = 'paid')", [Date.now(), who])).changes);
 }
 
 export async function tellOwner(subject: string, words: string) {
@@ -161,7 +214,7 @@ export async function tellOwner(subject: string, words: string) {
 
 export async function lookAtSales(everyOpenOne = false) {
   if (!waReady()) return;
-  const due = await all<Sale>(`SELECT * FROM wa_sales WHERE sent_at IS NULL AND next_at IS NOT NULL ${everyOpenOne ? "" : "AND next_at <= ?"} ORDER BY created_at DESC LIMIT 30`, everyOpenOne ? [] : [Date.now()]);
+  const due = await all<Sale>(`SELECT * FROM wa_sales WHERE sent_at IS NULL AND next_at IS NOT NULL AND (next_at <= ?${everyOpenOne ? " OR ready_at IS NULL" : ""}) ORDER BY created_at DESC LIMIT 30`, [Date.now()]);
   for (const s of due) await look(s).catch((e) => console.error("wa sale", e?.message));
 }
 /** Razorpay has just told us of a payment we do not know: look at the open links now, without holding up its notice. */
