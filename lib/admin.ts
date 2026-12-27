@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { all, one, run } from "./db";
 import { findProduct } from "./data";
 import { GHAR_PRICE, GHAR_SLUG, SHORT_SLUG } from "./ghar/server";
+import { PASS_SLUG, PASS_TITLE, stopMonthly } from "./pass";
 import { getUser, normalizeEmail, normalizePhone, type User } from "./auth";
 import { ADMIN_EMAILS } from "./env";
 
@@ -24,7 +25,7 @@ export async function requireAdmin() {
 }
 
 /** The house-cost report is sold from its own page and is not in the product list, so its name is given here. */
-export const productTitle = (slug: string) => (slug === GHAR_SLUG ? "House cost report" : slug === SHORT_SLUG ? "Short house report (structure)" : findProduct(slug)?.title ?? slug);
+export const productTitle = (slug: string) => (slug === GHAR_SLUG ? "House cost report" : slug === SHORT_SLUG ? "Short house report (structure)" : slug === PASS_SLUG ? PASS_TITLE : findProduct(slug)?.title ?? slug);
 export const orderTitle = (o: { product_slug: string; addon_slug?: string | null }) => productTitle(o.product_slug) + (o.addon_slug ? ` + ${productTitle(o.addon_slug)}` : "");
 
 export type AdminUser = User & {
@@ -60,7 +61,9 @@ export async function setActive(userId: string, active: boolean): Promise<Result
   if (!u) return { ok: false, msg: "Account not found" };
   await run("UPDATE users SET active = ? WHERE id = ?", [active ? 1 : 0, userId]);
   if (!active) await run("DELETE FROM sessions WHERE user_id = ?", [userId]);
-  return { ok: true, msg: active ? "Account activated" : "Account deactivated and signed out everywhere" };
+  // Nobody pays every month for an account that cannot be opened.
+  const cut = active ? null : await stopMonthly(userId, "admin");
+  return { ok: true, msg: active ? "Account activated" : `Account deactivated and signed out everywhere${cut ? "; its monthly pass takes no more money" : ""}` };
 }
 
 /** Finds accounts by email (or part of it), mobile number, order id or Razorpay payment/order id. */
@@ -126,6 +129,8 @@ export async function movePurchases(fromId: string, toRaw: string): Promise<Resu
     }
   }
   await run("UPDATE orders SET user_id = ? WHERE user_id = ?", [to.id, fromId]);
+  await run("UPDATE pass_subs SET user_id = ? WHERE user_id = ?", [to.id, fromId]);
+  await run("UPDATE pass_orders SET user_id = ? WHERE user_id = ?", [to.id, fromId]);
   return { ok: true, msg: `Moved ${rows.length} purchase(s) to ${to.email ?? to.phone}` };
 }
 

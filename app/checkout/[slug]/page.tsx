@@ -9,6 +9,7 @@ import { GuestCheckoutClient } from "./GuestCheckoutClient";
 import { accessLabel, rupees, TYPE_LABEL } from "@/lib/format";
 import { isRazorpayConfigured, SUPPORT_WHATSAPP } from "@/lib/env";
 import { featuredCoupon } from "@/lib/pricing";
+import { passSettings } from "@/lib/passSettings";
 import { PixelInitiateCheckout } from "@/components/PixelEvents";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +18,7 @@ export const metadata: Metadata = { title: "Checkout", robots: { index: false } 
 export default async function CheckoutPage({ params }: { params: { slug: string } }) {
   const product = await getProduct(params.slug);
   if (!product) notFound();
+  if (product.slug === "all-access" && passSettings().on) redirect("/pass/year"); // the passes have their own form
   const user = await getUser();
   const isDownload = product.type === "download";
   const allowCoupon = !product.no_coupon;

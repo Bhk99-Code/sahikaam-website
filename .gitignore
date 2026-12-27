@@ -47,5 +47,6 @@ yarn-error.log*
 !/private/covers/.keep
 /private/ghar/*
 !/private/ghar/.keep
+/content/passes.json
 /private/pages/
 /private/uploads/

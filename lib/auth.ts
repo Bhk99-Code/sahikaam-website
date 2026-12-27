@@ -270,6 +270,9 @@ async function startSession(userId: string) {
   });
 }
 
+/** Signs a buyer in right after paying (app/api/pass): only with an account that lib/pass.ts mayEnter() has allowed. */
+export const signInBuyer = (userId: string) => startSession(userId);
+
 export async function getUser(): Promise<User | null> {
   const token = cookies().get(SESSION_COOKIE)?.value;
   if (!token) return null;

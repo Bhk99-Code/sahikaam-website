@@ -3,14 +3,17 @@ import type { Metadata } from "next";
 import { Policy } from "@/components/Policy";
 import { SUPPORT_EMAIL } from "@/lib/env";
 import { metaServerOn } from "@/lib/meta";
+import { monthRules } from "@/lib/pass";
+import { passSettings } from "@/lib/passSettings";
 
 export const metadata: Metadata = { title: "Privacy Policy" };
 
 // The words about our server telling Meta show exactly while it does so (META_CAPI_TOKEN is set).
 export const dynamic = "force-dynamic";
 
-export default function Privacy() {
-  const server = metaServerOn(), chat = chatOn();
+export default async function Privacy() {
+  const monthly = await monthRules();
+  const server = metaServerOn(), chat = chatOn(), pass = passSettings().on, passWa = passSettings().wa;
   return (
     <Policy title="Privacy Policy">
       <p className="text-[13px] text-fog">Last updated: 25 December 2026</p>
@@ -19,6 +22,7 @@ export default function Privacy() {
         <li><b>Account:</b> your email address, used to sign you in.</li>
         <li><b>Orders:</b> what you bought, the amount, the date and the Razorpay payment/order ID.</li>
         <li><b>Reading:</b> the page you reached, so the book reopens where you left off.</li>
+        {pass && <li><b>Passes:</b> your name, mobile number and email from the pass form{monthly && <>, and for the monthly pass its state and dates (started, charged, stopped)</>}. We send your pass details to your email{passWa && <> and, as the form says, to that number on WhatsApp; with it we keep the date and which wording you were shown. To stop the WhatsApp messages, reply STOP or write to {SUPPORT_EMAIL}</>}. Your number, or your email if you gave no number, stands lightly on the pages you read, so that copies can be traced.</li>}
         <li><b>House cost estimate:</b> the mobile number and the house details you enter, and your name if you buy the report. We may call or message you on that number about your estimate and report. If you tap “Use my location” there, your phone works out the nearest city itself; your location is not sent to us or kept.</li>
         <li><b>WhatsApp messages:</b> the estimate form says, right under the number box, that we send your budget and details of the report to you on WhatsApp when you enter your number and go on. A report you buy can come to you there too. With your number we keep the date and which wording you were shown, and whether a message arrived, was read, or its payment button was opened. To stop the messages at any time, reply STOP or write to {SUPPORT_EMAIL}.</li>
         {chat && <li><b>WhatsApp chat:</b> when you write to us on WhatsApp, an automatic assistant answers. We keep your WhatsApp number, the name on your WhatsApp profile and the answers you give about your house, up to 180 days after your last message, and with a budget or an order as described above. If you ask a question, our team reads it and gets a copy by email. Payment is made on Razorpay, never in the chat.</li>}

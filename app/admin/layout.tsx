@@ -11,6 +11,7 @@ const NAV: [string, string, string][] = [
   ["/admin/house-leads?show=bought", "Reports", "download"],
   ["/admin/users", "Users", "user"],
   ["/admin/orders", "Orders", "card"],
+  ["/admin/passes", "Passes", "bolt"],
   ["/admin/books", "Products", "book"],
   ["/admin/categories", "Categories", "layers"],
   ["/admin/coupons", "Coupons", "tag"],

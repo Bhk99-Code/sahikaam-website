@@ -37,6 +37,9 @@ body {
 .font-display.font-extrabold, .font-display.font-bold, .font-display.font-black { font-weight: 640; }
 .serif-accent { font-family: "Instrument Serif", Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: -0.01em; }
 
+/* Pages with Hindi text (components/HindiFont.tsx): one Hindi letter face, and no tightened letters, which would break the line above them. */
+.hi, .hi .font-display { font-family: Inter, Mukta, "Noto Sans Devanagari", system-ui, sans-serif; letter-spacing: 0; }
+
 @layer components {
   .container-x { @apply mx-auto w-full max-w-6xl px-4 sm:px-6; }
   .card { @apply rounded-card bg-night-2 shadow-card; }

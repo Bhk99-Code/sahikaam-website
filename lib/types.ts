@@ -53,6 +53,8 @@ export type Product = {
   past_bonus: Bonus[];
   /** ISO time the files stopped being included; null = every owner still gets them (nobody is cut off by mistake). */
   past_bonus_before: string | null;
+  /** When the owner first showed this book on the site (ms). Missing for books older than this field. For "new this month". */
+  published_at?: number;
   sort_order: number;
   is_published: boolean;
 };

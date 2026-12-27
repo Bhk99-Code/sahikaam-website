@@ -4,13 +4,18 @@ import { getLibrary, getUser, getProducts } from "@/lib/data";
 import { BookCover } from "@/components/BookCover";
 import { Icon } from "@/components/Icon";
 import { userLabel } from "@/lib/auth";
+import { Shelf } from "@/components/Shelf";
+import { shelfOf } from "@/lib/shelf";
 import { categoryMap, visibleCategories } from "@/lib/categories";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "My library", robots: { index: false } };
 
-export default async function Library({ searchParams }: { searchParams: { new?: string } }) {
+export default async function Library({ searchParams }: { searchParams: { new?: string; lang?: string } }) {
   const user = await getUser();
+  // Holders of a pass see their books as a shelf. Everyone else: the list, as before.
+  const shelf = user ? await shelfOf(user.id) : null;
+  if (user && shelf) return <Shelf shelf={shelf} label={userLabel(user)} lang={searchParams.lang} />;
   const items = user ? await getLibrary(user.id) : [];
   const books = items.filter((i) => i.product.type !== "bundle");
   const fresh = searchParams.new ? items.find((i) => i.product.slug === searchParams.new) : null;

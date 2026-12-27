@@ -5,6 +5,7 @@ import { activeSessionCount, getUser, userHasPassword } from "@/lib/auth";
 
 import { one } from "@/lib/db";
 import { Icon } from "@/components/Icon";
+import { PassCard } from "@/components/PassCard";
 import { ContactRow } from "./ContactRow";
 import { ProfileForm } from "./ProfileForm";
 import { PasswordForm } from "./PasswordForm";
@@ -12,7 +13,7 @@ import { PasswordForm } from "./PasswordForm";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Profile", robots: { index: false } };
 
-export default async function AccountPage({ searchParams }: { searchParams: { welcome?: string } }) {
+export default async function AccountPage({ searchParams }: { searchParams: { welcome?: string; pass?: string; lang?: string } }) {
   const user = await getUser();
   if (!user) redirect("/login?next=/account");
   const devices = await activeSessionCount(user.id);
@@ -30,6 +31,7 @@ export default async function AccountPage({ searchParams }: { searchParams: { we
       {searchParams.welcome === "1" && !hasPassword && (
         <p role="status" className="mt-5 rounded-2xl bg-mint/10 p-3 text-[14px] text-cream">Payment received — your book is in My library. Set a password below so you can sign in next time.</p>
       )}
+      <PassCard userId={user.id} said={searchParams.pass} lang={searchParams.lang} />
       <section className="card mt-8 p-5">
         <ProfileForm
           name={profile?.name ?? ""}

@@ -5,6 +5,7 @@ import { Footer } from "@/components/Footer";
 import { BottomNav } from "@/components/BottomNav";
 import { OfferBar } from "@/components/OfferBar";
 import { headers } from "next/headers";
+import { startPassClock } from "@/lib/pass";
 import { getUser, ALL_ACCESS_COUNT } from "@/lib/data";
 import { ADMIN_EMAILS } from "@/lib/env";
 import { SITE_URL, SUPPORT_EMAIL } from "@/lib/env";
@@ -52,6 +53,7 @@ const ORG = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  startPassClock();
   const user = await getUser();
   if (headers().get("x-admin-area") === "1") {
     return (
