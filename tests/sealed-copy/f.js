@@ -1,5 +1,6 @@
 const crypto=require("crypto"),fs=require("fs"),my=require("mysql2/promise"),B="http://127.0.0.1:"+(process.env.PORT||3000),P=process.env.PART,wait=t=>new Promise(r=>setTimeout(r,t));let bad=0;const ok=(t,c)=>{console.log(c?"ok  ":"FAIL",P,t);if(!c)bad++};
 (async()=>{for(let i=0;i<40;i++){try{await fetch(B+"/privacy");break}catch{await wait(1000)}}
+await fetch(B+"/api/ghar/estimate"); // the clock starts with the first visitor, as after every start of the live site
 const db=await my.createConnection(process.env.DATABASE_URL),q=async(s,a)=>(await db.query(s,a))[0],post=async(u,b)=>(await fetch(B+u,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)})).json();
 const lead=async m=>(await post("/api/ghar/estimate",{a:{city:"Nagpur",w:30,l:41,floors:2,beds:3,cars:1,balconies:1,extra:1,size:1,wall:1,extras:[]},mobile:m,lang:"hi",wa:"hi-2",name:"Sita"})).lead;
 const pay=async(o,rs)=>{const b=JSON.stringify({event:"payment.captured",payload:{payment:{entity:{id:"pay_"+o,order_id:o,currency:"INR",amount:rs*100}}}});await fetch(B+"/api/webhooks/razorpay",{method:"POST",headers:{"x-razorpay-signature":crypto.createHmac("sha256","hook").update(b).digest("hex")},body:b});await wait(500)};
