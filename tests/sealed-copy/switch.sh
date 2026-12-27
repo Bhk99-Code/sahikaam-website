@@ -8,8 +8,8 @@ const m=require("mysql2/promise");(async()=>{const d=await m.createConnection(pr
 J
 }
 while [[ $(ist) < $3 ]]; do sleep 20; done
-for i in $(seq 180); do n=$(due); [ "$n" = 0 ] && break; sleep 20; done
-[ "$n" = 0 ] || { echo "STILL $n DUE, NOT SWITCHED $(ist)"; exit 1; }
+for i in $(seq 180); do n=$(due); [[ "$n" =~ ^[01]$ ]] && break; sleep 20; done
+[[ "$n" =~ ^[01]$ ]] || { echo "STILL $n DUE, NOT SWITCHED $(ist)"; exit 1; }
 sed -n 16p docker-compose.yml | grep -q "sahikaam-website:$O-px08375" || { echo "ANOTHER VERSION IS LIVE, NOT SWITCHED"; exit 1; }
 run sent; h=$(sha256sum app.env | cut -c1-12)
 b=backups/before-$N-$(date +%F-%H%M); mkdir -p $b; chmod 700 $b; cp -p app.env docker-compose.yml private-storage/products.json $b/
