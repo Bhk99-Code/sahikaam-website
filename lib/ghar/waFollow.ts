@@ -16,7 +16,10 @@ import { homeLine, money, OFFER_PRICE, OFFER_TEMPLATE, plotLine, WORKS } from ".
  * For anybody who has written to us, has a budget and has not bought (an ordinary message, inside WhatsApp's 24 hours):
  *   3. once, about 5 hours after their last word, in the daytime
  * Never more than these three per number. Before each one it is checked again: switched on, not on the block list, not bought, no question of theirs open.
+ *
+ * Since 27 Dec 2026 (the owner's word) only message 1 goes by itself: ONE per person, and after it we speak only when they do. WHATSAPP_MORE=1 brings 2 and 3 back.
  */
+const more = () => process.env.WHATSAPP_MORE === "1";
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR, IST = 5.5 * HOUR;
 const num = (k: string, d: number) => { const v = Number(process.env[k]); return process.env[k] && v >= 0 ? v : d; };
 const firstWait = () => num("WHATSAPP_FIRST_MINUTES", 5) * MIN, lastWait = () => num("WHATSAPP_LAST_HOURS", 24) * HOUR;
@@ -52,10 +55,18 @@ export function startChain(mobile: string, leadId: string, line: string | null, 
 
 /**
  * While WHATSAPP_ONLY was set, everybody else's messages were held back (ended "test"). When it is opened for customers, they get their place:
- * the same messages from the first one on, newest estimate first, one every 6 minutes between 10 and 7. That is about 90 a day, and with their second message the next day still under the
- * 250 people a new number may write to. Numbers that got something during the test were ours.
+ * the same messages from the first one on, newest estimate first, one every 14 seconds (about 250 an hour) between 10 and 7. Numbers that got something during the test were ours.
  */
-const EVERY = 6 * MIN, OLD = 14 * DAY;
+const EVERY = 14_000, OLD = 14 * DAY;
+/**
+ * Meta lets a new number write first to 250 different people in any 24 hours, everything counted together; what is above that is refused and lost. So the held-back ones
+ * take at most HELD places, people who filled the form just now may use up to ALL, and the last few stay free for reports that were paid for (waSale.ts). The rest wait for the next free place.
+ */
+const HELD = 200, ALL = 240;
+async function freeAt(max: number): Promise<number> {
+  const had = await all<{ t: number }>("SELECT MAX(sent_at) AS t FROM wa_sent WHERE failed_at IS NULL AND sent_at > ? GROUP BY who ORDER BY t", [Date.now() - DAY]);
+  return had.length < max ? 0 : Number(had[had.length - max].t) + DAY + MIN;
+}
 export async function catchUp(): Promise<number> {
   if (!followOn() || testing()) return 0;
   const now = Date.now(), ours = "+" + (await ourNumber());
@@ -133,16 +144,19 @@ async function holdUntil(mobile: string, now: number): Promise<number | null> {
 }
 
 /** Token gone, not allowed, no payment method, number not registered, template not approved or not matching. */
-const OURS = new Set(["10", "190", "200", "368", "131005", "131042", "131045", "133010", "132000", "132001", "132005", "132007", "132012", "132015", "132016"]);
+const OURS = new Set(["10", "190", "200", "368", "131005", "131042", "131045", "133010", "132000", "132001", "132005", "132007", "132012", "132015", "132016", "131048"]);
 let told = 0;
+let restUntil = 0; // 131048 = too many people blocked or reported us: a pause, not another try every half minute
 type Row = { mobile: string; lead_id: string; step: number; next_at: number; created_at: number };
 export async function sendDue() {
-  if (!followOn()) return;
+  if (!followOn() || Date.now() < restUntil) return;
+  let waiting = 0;
   for (const r of await all<Row>("SELECT mobile, lead_id, step, next_at, created_at FROM wa_chain WHERE ended IS NULL AND next_at <= ? ORDER BY next_at LIMIT 50", [Date.now()])) {
     const now = Date.now(), step = Number(r.step), end = (why: string) => run("UPDATE wa_chain SET ended = ?, next_at = NULL WHERE mobile = ? AND ended IS NULL", [why, r.mobile]);
     const lead = await one<{ answers: string; low: number; high: number; wa_line: string | null }>("SELECT answers, low, high, wa_line FROM house_leads WHERE id = ?", [r.lead_id]);
     if (!lead?.wa_line) { await end("no line"); continue; }
     if (!allowed(r.mobile)) { await end("test"); continue; } // WHATSAPP_ONLY is set
+    if (step && !more()) { await end("one only"); continue; }
     if (!step && !FIRST[GHAR_PRICE]) { await run("UPDATE wa_chain SET next_at = ? WHERE mobile = ? AND step = 0", [now + HOUR, r.mobile]); console.error(`wa follow-up: no first message for the price ${GHAR_PRICE}`); continue; }
     if (await stopped(r.mobile)) { await end("stop"); continue; }
     if (await bought(r.mobile)) { await end("bought"); continue; }
@@ -151,21 +165,27 @@ export async function sendDue() {
     // Switched off or broken for a while: a message that comes hours late only surprises people.
     if (now - Number(r.next_at) > (step ? DAY : 3 * HOUR)) { await end("late"); continue; }
     // A held-back one waits for the day as well. Whoever filled the form just now gets the first message at any hour.
-    if ((step || Number(r.next_at) - Number(r.created_at) > firstWait() + MIN) && daytime(now) !== now) { await run("UPDATE wa_chain SET next_at = ? WHERE mobile = ? AND step = ?", [daytime(now), r.mobile, step]); continue; }
+    const held = Number(r.next_at) - Number(r.created_at) > firstWait() + MIN;
+    if ((step || held) && daytime(now) !== now) { await run("UPDATE wa_chain SET next_at = ? WHERE mobile = ? AND step = ?", [daytime(now), r.mobile, step]); continue; }
     if (step) {
       if ((await chatOf(r.mobile)).work) { await end("answered"); continue; }
       const later = await holdUntil(r.mobile, now);
       if (later) { if (later > Number(r.created_at) + 7 * DAY) await end("late"); else await run("UPDATE wa_chain SET next_at = ? WHERE mobile = ? AND step = ?", [later, r.mobile, step]); continue; }
     }
+    if (!step) {
+      const free = await freeAt(held ? HELD : ALL);
+      if (free > now) { await run("UPDATE wa_chain SET next_at = ? WHERE mobile = ? AND step = 0", [daytime(free + waiting++ * EVERY), r.mobile]); continue; }
+    }
     const a = JSON.parse(lead.answers), hello = greeting(await nameOf(r.mobile));
     const say = (id: string): Out => step ? { template: "sk_work_ask", vars: [hello, plotLine(a)], replies: WORKS.map(([w]) => `work:${w}`) } : { template: FIRST[GHAR_PRICE], vars: [hello, homeLine(a), money(Number(lead.low), Number(lead.high))], end: id, replies: ["talk", "stop"] };
     // Claimed before it is sent, so nothing can go twice.
-    const next = step ? null : daytime(now + lastWait());
+    const next = step || !more() ? null : daytime(now + lastWait());
     if (!(await run("UPDATE wa_chain SET step = ?, next_at = ?, ended = ? WHERE mobile = ? AND step = ? AND ended IS NULL", [step + 1, next, next ? null : "done", r.mobile, step])).changes) continue;
     const res = await sendKept(r.mobile, r.mobile, r.lead_id, step + 1, say);
     if (!res.ok && OURS.has(res.code ?? "")) {
       // Our account's fault, not this person's: put it back, tell the owner, try the rest later.
       await run("UPDATE wa_chain SET step = ?, next_at = ?, ended = NULL WHERE mobile = ?", [step, r.next_at, r.mobile]);
+      if (res.code === "131048") restUntil = now + HOUR;
       if (now - told > 6 * HOUR) { told = now; await tellOwner("WhatsApp follow-up is stuck", `Meta refused our message with error ${res.code}. Look at the token, the payment method and the templates in WhatsApp Manager. Messages wait up to 3 hours, then they are dropped.`); }
       return;
     }
@@ -176,7 +196,7 @@ export async function sendDue() {
 /** Message 3. WhatsApp lets us write freely for 24 hours after somebody's last word, so this one needs no template. */
 export async function sendNudges() {
   const at = Date.now();
-  if (!followOn() || daytime(at) !== at) return;
+  if (!followOn() || !more() || daytime(at) !== at) return;
   for (const { who } of await all<{ who: string }>("SELECT who FROM wa_chats WHERE updated_at > ? AND updated_at <= ? ORDER BY updated_at LIMIT 500", [at - 23.5 * HOUR, at - nudgeWait()])) {
     const first = await chatOf(who);
     if (first.nudged || !first.lead || !allowed(who)) continue;
