@@ -120,10 +120,24 @@ export async function ourNumber(): Promise<string> {
   return ours;
 }
 
-/** Meta's notice, passed on byte for byte with its signature. It must never slow down or break our own work. */
+/** The dashboard's inbox shows only written words, so a pressed button is passed on as its words, signed again with the same key. Everything else stays as it came. */
+function readable(raw: string): string | null {
+  if (!raw.includes('"button"') && !raw.includes('"interactive"')) return null;
+  try {
+    const b = JSON.parse(raw); let n = 0;
+    for (const c of (b.entry ?? []).flatMap((e: any) => e.changes ?? [])) for (const m of c.value?.messages ?? []) {
+      const w = m.type === "button" ? m.button?.text : m.type === "interactive" ? m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title : null;
+      if (w) { m.type = "text"; m.text = { body: `[बटन दबाया] ${w}` }; n++; }
+    }
+    return n ? JSON.stringify(b) : null;
+  } catch { return null; }
+}
+/** Meta's notice, passed on with its signature. It must never slow down or break our own work. */
 export function forward(raw: string, signature: string | null) {
   const url = env("WHATSAPP_FORWARD_URL");
   if (!url || !signature) return;
+  const words = readable(raw);
+  if (words) { raw = words; signature = "sha256=" + crypto.createHmac("sha256", env("WHATSAPP_APP_SECRET")).update(raw).digest("hex"); }
   void fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "x-hub-signature-256": signature }, body: raw, signal: AbortSignal.timeout(10_000) }).then((r) => { if (!r.ok) console.error("whatsapp forward", r.status); }, () => console.error("whatsapp forward: no answer"));
 }
 

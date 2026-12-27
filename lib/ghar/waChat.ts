@@ -6,16 +6,16 @@ import { normalizePhone } from "@/lib/auth";
 import { one, run } from "@/lib/db";
 import { SITE_URL } from "@/lib/env";
 import { hit } from "@/lib/rateLimit";
-import { inTurn, type Out, waSend } from "@/lib/whatsapp";
+import { inTurn, type Out, waSend, waUpload } from "@/lib/whatsapp";
 import { cityLabel, CITY, findCity, loadTowns, nearestCity } from "../../public/ghar/cities.js";
 import { POPULAR, STATES, T } from "../../public/ghar/words.js";
 import { confirmGharOrder } from "./confirm";
 import { quoteFor } from "./quote.js";
-import { type Answers, cleanAnswers, GHAR_PRICE, GHAR_SLUG, rules, saveLead } from "./server";
-import { payUrl } from "./waFollow";
+import { type Answers, cleanAnswers, FULL_PAGES, GHAR_PRICE, GHAR_SLUG, ownSample, rules, saveLead, toPdf } from "./server";
+import { bought, payUrl } from "./waFollow";
 import { cleanName, nameOf } from "./waName";
 import { lastSale, lastSaleOf, lookNow, papers, rename, restOf, sendAgain, sendReport, startSale, tellOwner, wakeSales } from "./waSale";
-import { count, floorName, houseLine, money, plot, storeys, tidy, type Work, workOf, WORKS, workSays } from "./waWords";
+import { count, floorName, homeLine, houseLine, money, plot, storeys, tidy, type Work, workOf, WORKS, workSays } from "./waWords";
 
 /**
  * The house budget inside a WhatsApp chat, then the full report with a payment link.
@@ -23,7 +23,7 @@ import { count, floorName, houseLine, money, plot, storeys, tidy, type Work, wor
  * questions here: city, plot, bedrooms. Whoever filled the form on the site is asked nothing again: their house is taken from there. Buttons and lists bring back an id like "floors:2"; an old one pressed later simply changes that answer.
  */
 type Key = "city" | "plot" | "floors" | "beds" | "cars" | "size" | "balconies" | "extra" | "wall";
-type State = { a: Partial<Answers>; q?: Key | "mobile" | "rname" | "ask" | "work"; lead?: string; mobile?: string; miss?: number; human?: number; form?: { id: string; at: number }; heard?: number; ours?: string; sentAt?: number; sum?: { money: string; house: string }; pname?: string; order?: string; renamed?: string; nudged?: number; work?: Work }; // heard = their last word, ours = our own number, pname = the name on their WhatsApp, order = whose report gets a new name, nudged = when message 3 went, work = how the building work is done
+type State = { a: Partial<Answers>; q?: Key | "mobile" | "rname" | "ask" | "work"; lead?: string; mobile?: string; miss?: number; human?: number; form?: { id: string; at: number }; heard?: number; ours?: string; sentAt?: number; sum?: { money: string; house: string }; pname?: string; order?: string; renamed?: string; nudged?: number; work?: Work; shown?: number }; // heard = their last word, ours = our own number, pname = the name on their WhatsApp, order = whose report gets a new name, nudged = when message 3 went, work = how the building work is done, shown = when they got sample pages of their own report
 export type In = { id?: string; text?: string; loc?: { lat: number; lon: number }; other?: boolean; name?: string };
 
 const ORDER: Key[] = ["city", "plot", "beds"];
@@ -287,6 +287,25 @@ export async function formDone(id: string, a: Answers, typed: unknown): Promise<
   });
 }
 
+/** Goes with everything about the payment or the report itself: whoever is there already needs no sample. */
+const BUYING = /^(report|yes|name|papers|rname)(:|$)/;
+/**
+ * The first time somebody answers our first message: a few pages of the report of their own house, marked as a sample, with the way to the whole one.
+ * Once per person, never to a buyer. When it cannot be made they simply get the ordinary answer.
+ */
+async function ownPagesFor(s: State, i: In): Promise<Out | null> {
+  if (s.shown || !s.mobile || BUYING.test(i.id ?? "") || PAY_WORDS.test(i.text ?? "")) return null;
+  const m = await one<{ id: string; lead_id: string }>("SELECT id, lead_id FROM wa_sent WHERE mobile = ? AND step = 1 AND failed_at IS NULL AND sent_at > ? ORDER BY sent_at DESC LIMIT 1", [s.mobile, Date.now() - 30 * 24 * 3_600_000]);
+  const l = m && (await one<{ answers: string }>("SELECT answers FROM house_leads WHERE id = ?", [m.lead_id]));
+  if (!m || !l || (await bought(s.mobile))) return null;
+  try {
+    const a = JSON.parse(l.answers) as Answers, html = ownSample(a), pdf = html && (await toPdf(html)), name = "SahiKaam-sample-pages.pdf", file = pdf && (await waUpload(pdf, name));
+    if (!file) return null;
+    s.shown = Date.now();
+    return { file, name, caption: `यह आपके ही ${homeLine(a)} घर की रिपोर्ट के सैंपल पन्ने हैं: टाइल, बाथरूम की प्लंबिंग और बिजली।\n\nपूरी रिपोर्ट ${FULL_PAGES} पन्नों की है। ₹${GHAR_PRICE} में पूरी रिपोर्ट यहाँ से लीजिए: ${payUrl(m.id)}` };
+  } catch (e: any) { console.error("wa own pages", e?.message); return null; }
+}
+
 /** Loads the chat, answers, keeps it, sends. Messages of one person are handled one after the other. */
 export async function chat(who: string, mobile: string | null, i: In, ours = "") {
   if (!(await hit(`wa:${who}`.slice(0, 190), 120, 3_600_000))) return;
@@ -299,7 +318,9 @@ export async function chat(who: string, mobile: string | null, i: In, ours = "")
   const asked2 = await one<{ sent_at: number }>("SELECT sent_at FROM wa_sent WHERE who = ? AND step = 2 ORDER BY sent_at DESC LIMIT 1", [who]);
   if (asked2 && !s.work && Number(asked2.sent_at) > (s.heard ?? 0) && Date.now() - Number(asked2.sent_at) < 3 * 24 * 3_600_000) { s.q = "work"; s.human = undefined; }
   s.heard = Date.now(); if (ours) s.ours = ours;
-  const out = await answer(s, who, i), renamed = s.renamed; delete s.renamed; const kept = JSON.stringify(s);
+  const out = await answer(s, who, i), renamed = s.renamed; delete s.renamed;
+  const pages = await ownPagesFor(s, i); if (pages) out.unshift(pages); // before the answer, so that our question or its buttons stand last
+  const kept = JSON.stringify(s);
   if (row) await run("UPDATE wa_chats SET state = ?, updated_at = ? WHERE who = ?", [kept, Date.now(), who]);
   else await run("INSERT INTO wa_chats (who, state, updated_at) VALUES (?, ?, ?)", [who, kept, Date.now()]);
   for (const o of out) if (!(await waSend(who, o)).ok) break;
