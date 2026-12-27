@@ -75,7 +75,7 @@ export async function catchUp(): Promise<number> {
       AND (c.mobile IS NULL OR c.ended = 'test')
       AND NOT EXISTS (SELECT 1 FROM wa_stops s WHERE s.who = l.mobile) AND NOT EXISTS (SELECT 1 FROM wa_chats t WHERE t.who = l.mobile) AND NOT EXISTS (SELECT 1 FROM wa_sent w WHERE w.mobile = l.mobile)
       AND NOT EXISTS (SELECT 1 FROM lead_calls h WHERE h.mobile = l.mobile AND h.own_at IS NOT NULL)
-      AND NOT EXISTS (SELECT 1 FROM house_leads k JOIN orders o ON o.id = k.order_id WHERE k.mobile = l.mobile AND o.status = 'paid' AND o.product_slug = '${GHAR_SLUG}')
+      AND NOT EXISTS (SELECT 1 FROM house_leads k JOIN orders o ON o.id = k.order_id WHERE k.mobile = l.mobile AND o.status = 'paid')
     GROUP BY l.mobile ORDER BY MAX(l.created_at) DESC`, [now - OLD, now - MIN]);
   const owners = ADMIN_EMAILS.length ? await all<{ phone: string | null; whatsapp: string | null }>(`SELECT phone, whatsapp FROM users WHERE LOWER(email) IN (${ADMIN_EMAILS.map(() => "?").join(", ")})`, ADMIN_EMAILS) : [];
   const tail = (s: string | null) => (s ?? "").replace(/\D/g, "").slice(-10), skip = new Set([tail(ours), ...owners.flatMap((o) => [tail(o.phone), tail(o.whatsapp)])].filter(Boolean));
@@ -135,6 +135,9 @@ export async function bought(mobile: string) {
   return Boolean(await one("SELECT o.id FROM house_leads l JOIN orders o ON o.id = l.order_id WHERE l.mobile = ? AND o.product_slug = ? AND o.status = 'paid'", [mobile, GHAR_SLUG]));
 }
 
+/** Any paid order from the calculator, the small report too: the owner wants no offer sent to people who have bought. */
+const paidAny = async (mobile: string) => Boolean(await one("SELECT o.id FROM house_leads l JOIN orders o ON o.id = l.order_id WHERE l.mobile = ? AND o.status = 'paid' LIMIT 1", [mobile]));
+
 type Chat = { q?: string; human?: number; heard?: number; sentAt?: number; nudged?: number; lead?: string; mobile?: string; work?: string };
 async function chatOf(who: string): Promise<Chat> { try { return JSON.parse((await one<{ state: string }>("SELECT state FROM wa_chats WHERE who = ?", [who]))?.state ?? "{}"); } catch { return {}; } }
 /** The question of the next day waits while a question of theirs is open, and 12 hours after the last word between us. Null = it may go. */
@@ -159,7 +162,7 @@ export async function sendDue() {
     if (step && !more()) { await end("one only"); continue; }
     if (!step && !FIRST[GHAR_PRICE]) { await run("UPDATE wa_chain SET next_at = ? WHERE mobile = ? AND step = 0", [now + HOUR, r.mobile]); console.error(`wa follow-up: no first message for the price ${GHAR_PRICE}`); continue; }
     if (await stopped(r.mobile)) { await end("stop"); continue; }
-    if (await bought(r.mobile)) { await end("bought"); continue; }
+    if (await bought(r.mobile) || await paidAny(r.mobile)) { await end("bought"); continue; }
     // The owner has sent it by hand from the admin list, or opened it in the own WhatsApp (waHand.ts): nothing goes by itself after that.
     if (!step && ((await one("SELECT mobile FROM lead_calls WHERE mobile = ? AND own_at IS NOT NULL", [r.mobile])) || (await one("SELECT id FROM wa_sent WHERE mobile = ? AND step = 1 AND by_hand = 1 AND failed_at IS NULL AND sent_at > ?", [r.mobile, now - 90 * DAY])))) { await end("by hand"); continue; }
     // Switched off or broken for a while: a message that comes hours late only surprises people.
