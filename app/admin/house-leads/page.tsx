@@ -5,6 +5,7 @@ import { LeadOffer } from "@/components/LeadOffer";
 import { requireAdmin } from "@/lib/admin";
 import { SITE_URL } from "@/lib/env";
 import { inr as rupees } from "@/lib/format";
+import { broadcastRows } from "@/lib/ghar/broadcast";
 import { marksOf, NO_MARKS } from "@/lib/ghar/calls";
 import { handStates } from "@/lib/ghar/waHand";
 import { greeting } from "@/lib/ghar/waName";
@@ -26,7 +27,7 @@ const lakh = (v: number) => (v / 1e5).toFixed(1).replace(/\.0$/, "");
 export default async function HouseLeadsPage({ searchParams }: { searchParams: { show?: string } }) {
   await requireAdmin();
   const show: LeadFilter = searchParams.show === "bought" || searchParams.show === "not" ? searchParams.show : "all";
-  const [c, leads, sent] = await Promise.all([leadCounts(), listLeads(show, LIMIT), messageCounts()]);
+  const [c, leads, sent, list] = await Promise.all([leadCounts(), listLeads(show, LIMIT), messageCounts(), broadcastRows()]);
   const marks = await marksOf(leads.map((l) => l.mobile)), hands = await handStates(leads.map((l) => l.mobile));
   const ownUrl = (l: { mobile: string; name: string | null }) => /^\+91[6-9]\d{9}$/.test(l.mobile) && !hands.get(l.mobile)?.ownShut ? `https://wa.me/${l.mobile.slice(1)}?text=${encodeURIComponent(ownOffer(greeting(l.name), `${SITE_URL}/ghar-kharch`, `${SITE_URL}/sample`))}` : null;
   const cards: [string, number, number][] = [["Today", c.filledToday, c.boughtToday], ["Last 7 days", c.filled7, c.bought7], ["All time", c.filledAll, c.boughtAll]];
@@ -103,6 +104,12 @@ export default async function HouseLeadsPage({ searchParams }: { searchParams: {
 
       {show === "bought" && leads.length > 0 && <p className="mt-4 text-[13px] text-fog">Each PDF is made from the report saved at the time of sale, the same way as the customer&apos;s own download, so its rates and totals do not change.</p>}
       <a href="/api/admin/ghar-leads" className="btn-ghost mt-6 h-12 w-full text-[15px] sm:w-auto sm:px-6">Download for Excel</a>
+      <section className="card mt-4 p-4">
+        <h2 className="text-[16px] font-bold text-cream">WhatsApp broadcast list</h2>
+        <p className="mt-1 text-[14px] text-fog">{list.length} {list.length === 1 ? "number" : "numbers"}, one row each, with name, house and budget. Buyers and people who stopped our messages are left out. The list is made fresh at every download, and nothing is sent from here.</p>
+        {list.length > 0 && <a href="/api/admin/ghar-leads?for=broadcast" className="btn-ghost mt-3 h-12 w-full text-[15px] sm:w-auto sm:px-6">Download broadcast list</a>}
+        <p className="mt-2 text-[13px] text-fog">Upload the file as it is. Opening and saving it in Excel can spoil the numbers.</p>
+      </section>
     </div>
   );
 }
