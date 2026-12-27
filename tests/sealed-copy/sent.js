@@ -1,0 +1,3 @@
+// Read only, counts only: how far today's messages are.
+const m=require("mysql2/promise");(async()=>{const d=await m.createConnection(process.env.DATABASE_URL),q=async s=>(await d.query(s))[0];
+console.log(new Date(Date.now()+198e5).toISOString().slice(11,16),JSON.stringify((await q("SELECT COUNT(*) sent,SUM(delivered_at IS NOT NULL) delivered,SUM(read_at IS NOT NULL) seen,SUM(failed_at IS NOT NULL) failed,SUM(talk_at IS NOT NULL) answered,SUM(stop_at IS NOT NULL) stopped,MAX(sent_at) last FROM wa_sent"))[0]),JSON.stringify(await q("SELECT ended,COUNT(*) c,SUM(next_at<UNIX_TIMESTAMP()*1000+7200000) next2h,MIN(next_at) first FROM wa_chain GROUP BY ended")),"now",Date.now());await d.end()})().catch(x=>console.log("ERR",String(x.message).slice(0,120)));
