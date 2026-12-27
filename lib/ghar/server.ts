@@ -4,7 +4,7 @@ import path from "path";
 import { one, run } from "@/lib/db";
 import { bonusDir, gharDir } from "@/lib/storage";
 import { quoteFor } from "./quote.js";
-import { freePages, reportBody, shortBody } from "./report.js";
+import { freePages, ownPages, reportBody, shortBody } from "./report.js";
 import { cityLabel } from "../../public/ghar/cities.js";
 
 /**
@@ -103,6 +103,16 @@ function samplePages(lang: "hi" | "en") {
   const house = `${SAMPLE_HOUSE.w}×${SAMPLE_HOUSE.l} · ${Math.round(Q.q.est.area).toLocaleString("en-IN")} sqft · ${SAMPLE_HOUSE.beds}BHK · G+${SAMPLE_HOUSE.floors - 1} · ${cityLabel(SAMPLE_HOUSE.city, lang)}`;
   return list.map((h, i) => `<div class="a4"><div class="tag">${tag}</div><div class="top"><img src="/ghar/logo.svg" alt=""><span>${house}</span><span>${i + 1} / ${list.length}</span></div>${h}<div class="wm" aria-hidden="true"><i>${word}</i><i>${word}</i><i>${word}</i></div></div>`);
 }
+/** One part has a page to itself here, so the letters can be bigger than on the short report's sample page: these are read on a phone. */
+const OWN_CSS = "@media print{.smp{font-size:11pt;line-height:16pt}.smp h3,.smp .hd b{font-size:14pt;line-height:19pt}.smp .no{width:19pt;height:19pt;line-height:19pt}.smp td,.smp th{font-size:11pt;line-height:14.6pt;padding-top:2pt;padding-bottom:2pt}.smp thead th,.smp small{font-size:9.5pt;line-height:13pt}.smp .flag b{font-size:21pt;line-height:27pt}.smp .card{margin-top:9pt}.smp .hd{padding-top:6pt;padding-bottom:6pt}}";
+/** A few pages of the report of the visitor's own house, marked as a sample: goes on WhatsApp to whoever answers our message (waChat.ts). HTML for toPdf. */
+export function ownSample(a: Answers): string | null {
+  const Q = quoteFor(rules(), a);
+  if (!Q.ok) return null;
+  const logo = "data:image/svg+xml;base64," + fs.readFileSync(path.join(process.cwd(), "public", "ghar", "logo.svg")).toString("base64");
+  return `<!DOCTYPE html><html lang="hi"><head><meta charset="utf-8"><title>SahiKaam sample pages</title><style>${text("report.css")}${OWN_CSS}</style></head><body>${ownPages(Q, cityLabel(a.city, "hi"), JSON.parse(text("report-en.json")), FULL_PAGES, GHAR_PRICE).replaceAll('src="logo.svg"', `src="${logo}"`)}</body></html>`;
+}
+export { FULL_PAGES };
 const FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700;800&display=swap">';
 /** The slider's inside, shown in a frame on /ghar-kharch. */
 export function sampleSlides(lang: "hi" | "en") {
